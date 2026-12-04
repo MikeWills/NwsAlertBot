@@ -13,21 +13,50 @@ history of changes, see [CHANGELOG.md](CHANGELOG.md).
 
 ## Table of Contents
 
-1. [Setup](#setup)
-2. [Running the Bot](#running-the-bot)
-3. [Running as a Service](#running-as-a-service)
-4. [Auto-Update](#auto-update)
-5. [Basic Configuration](#basic-configuration)
-6. [Geographic Filtering: Zones and Counties](#geographic-filtering-zones-and-counties)
-7. [Alert Filtering](#alert-filtering)
-8. [Complete NWS Event Type Reference](#complete-nws-event-type-reference)
-9. [Recommended Filter Configurations](#recommended-filter-configurations)
-10. [Additional Alert Feeds: SPC Outlooks, SPC MCDs, HWO, WPC ERO, WPC PWPF, WPC WSSI](#additional-alert-feeds-spc-outlooks-spc-mcds-hwo-wpc-ero-wpc-pwpf-wpc-wssi)
-11. [API Credentials — Social Media](#api-credentials)
-12. [Push / SMS Notifications](#push--sms-notifications)
-13. [Startup Confirmation](#startup-confirmation)
-14. [Image Smoke Test](#image-smoke-test)
-15. [Map Images (Mapbox)](#map-images-mapbox)
+1. [What Alerts Does the Bot Send?](#what-alerts-does-the-bot-send)
+2. [Setup](#setup)
+3. [Running the Bot](#running-the-bot)
+4. [Running as a Service](#running-as-a-service)
+5. [Auto-Update](#auto-update)
+6. [Basic Configuration](#basic-configuration)
+7. [Geographic Filtering: Zones and Counties](#geographic-filtering-zones-and-counties)
+8. [Alert Filtering](#alert-filtering)
+9. [Complete NWS Event Type Reference](#complete-nws-event-type-reference)
+10. [Recommended Filter Configurations](#recommended-filter-configurations)
+11. [Additional Alert Feeds: SPC Outlooks, SPC MCDs, HWO, WPC ERO, WPC PWPF, WPC WSSI](#additional-alert-feeds-spc-outlooks-spc-mcds-hwo-wpc-ero-wpc-pwpf-wpc-wssi)
+12. [API Credentials — Social Media](#api-credentials)
+13. [Push / SMS Notifications](#push--sms-notifications)
+14. [Startup Confirmation](#startup-confirmation)
+15. [Image Smoke Test](#image-smoke-test)
+16. [Map Images (Mapbox)](#map-images-mapbox)
+
+---
+
+## What Alerts Does the Bot Send?
+
+The bot sends two kinds of alerts for the area you configure:
+
+**Official NWS alerts** — the same alerts the National Weather Service issues, in these categories:
+
+- **Warnings** — the hazard is happening or about to (Tornado Warning, Flash Flood Warning, Winter Storm Warning).
+- **Watches** — conditions are favorable for the hazard (Tornado Watch, Severe Thunderstorm Watch).
+- **Advisories** — less serious but worth knowing about (Wind Advisory, Dense Fog Advisory).
+- **Statements and other notices** — Special Weather Statements, Severe Weather Statements, and similar.
+- **Updates and cancellations** — when NWS extends, changes, or cancels an alert.
+
+**Outlooks and discussions** — early heads-ups that come from other NOAA products, each turned on separately:
+
+- **SPC Convective Outlook** — the day's severe thunderstorm risk.
+- **SPC Mesoscale Discussion** — short-term severe weather potential, often before a watch is issued.
+- **Hazardous Weather Outlook (HWO)** — your local NWS office's 7-day hazard summary.
+- **WPC Excessive Rainfall Outlook** — the risk of flash flooding from heavy rain.
+- **WPC Winter Weather Outlook** — the chance of significant snow or ice.
+- **WPC Winter Storm Severity Index** — how big an impact a winter storm is expected to have.
+
+You choose which of these you receive, and on which platform. See
+[Alert Filtering](#alert-filtering) for the official alerts and
+[Additional Alert Feeds](#additional-alert-feeds-spc-outlooks-spc-mcds-hwo-wpc-ero-wpc-pwpf-wpc-wssi)
+for the outlooks.
 
 ---
 

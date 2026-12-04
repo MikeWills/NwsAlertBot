@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Docs: README now lists the alert types the bot sends.** New "What Alerts Does the Bot Send?" section near the top groups them as warnings, watches, advisories, statements, updates/cancellations, and the six outlook feeds.
+
 - **Docs: Auto-Update fixes for existing Linux installs.** `docs/TECHNICAL.md` now covers adding the
   passwordless-sudo rule to an install that already exists (`-ConfigurePasswordlessSudo` only works
   on a fresh install and grants the rule to whoever ran the script) and the root-owned
