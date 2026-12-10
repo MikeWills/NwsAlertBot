@@ -74,6 +74,9 @@ public class NwsAlert
     /// <summary>True when this alert was synthesized by WpcWssiService (WPC Winter Storm Severity Index).</summary>
     public bool IsWssi { get; set; }
 
+    /// <summary>True when this alert was synthesized by WeatherStoryService (a local WFO's Weather Story graphic). The graphic is carried in MapImageUrl/MapImageBytes; the forecaster caption is in Instruction.</summary>
+    public bool IsWeatherStory { get; set; }
+
     /// <summary>PWPF only: the highest accumulation threshold (inches) that met Pwpf.MinProbabilityPercent — the one that triggered the post.</summary>
     public double PwpfThreshold { get; set; }
 
@@ -123,6 +126,22 @@ public class NwsAlert
         string issuedBy = !string.IsNullOrWhiteSpace(SenderName)
             ? $"\nIssued by: {SenderName}"
             : "";
+
+        // Weather Story: a forecaster's title + caption with a graphic. Skip the Issued/Expires/
+        // Issued-by lines (stories are "current until replaced") so short platforms keep the caption.
+        if (IsWeatherStory)
+        {
+            string story = $"🗒️ {header}";
+            if (!string.IsNullOrWhiteSpace(Instruction))
+                story += $"\n\n{Instruction}";
+            if (!string.IsNullOrWhiteSpace(DetailsUrl))
+            {
+                string withDetails = story + $"\n\nDetails: {DetailsUrl}";
+                if (withDetails.Length <= maxLength)
+                    story = withDetails;
+            }
+            return story.Length > maxLength ? story[..(maxLength - 3)] + "..." : story;
+        }
 
         string prefix = IsHwo
             ? "📋 "

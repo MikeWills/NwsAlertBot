@@ -74,6 +74,7 @@ var host = Host.CreateDefaultBuilder(args)
         var eroSettings       = cfg.GetSection("Ero").Get<EroSettings>()             ?? new EroSettings();
         var pwpfSettings      = cfg.GetSection("Pwpf").Get<PwpfSettings>()           ?? new PwpfSettings();
         var wssiSettings      = cfg.GetSection("Wssi").Get<WssiSettings>()           ?? new WssiSettings();
+        var weatherStorySettings = cfg.GetSection("WeatherStory").Get<WeatherStorySettings>() ?? new WeatherStorySettings();
         var updateSettings    = cfg.GetSection("Update").Get<UpdateSettings>()       ?? new UpdateSettings();
 
         // Register settings as singletons
@@ -98,6 +99,7 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddSingleton(eroSettings);
         services.AddSingleton(pwpfSettings);
         services.AddSingleton(wssiSettings);
+        services.AddSingleton(weatherStorySettings);
         services.AddSingleton(updateSettings);
 
         // HttpClients — each service gets its own typed client.
@@ -156,6 +158,10 @@ var host = Host.CreateDefaultBuilder(args)
             client.DefaultRequestHeaders.Add("User-Agent", "NwsAlertBot/1.0 (contact@yourorg.com)");
         }).AddStandardResilienceHandler();
         services.AddHttpClient<WpcWssiService>(client =>
+        {
+            client.DefaultRequestHeaders.Add("User-Agent", "NwsAlertBot/1.0 (contact@yourorg.com)");
+        }).AddStandardResilienceHandler();
+        services.AddHttpClient<WeatherStoryService>(client =>
         {
             client.DefaultRequestHeaders.Add("User-Agent", "NwsAlertBot/1.0 (contact@yourorg.com)");
         }).AddStandardResilienceHandler();

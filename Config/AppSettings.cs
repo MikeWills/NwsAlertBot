@@ -149,6 +149,7 @@ public interface IPlatformFilterSettings
     bool IncludeEro { get; }
     bool IncludePwpf { get; }
     bool IncludeWssi { get; }
+    bool IncludeWeatherStory { get; }
 }
 
 public class FacebookSettings : IPlatformFilterSettings
@@ -201,6 +202,13 @@ public class FacebookSettings : IPlatformFilterSettings
     /// Requires Wssi.Enabled = true.
     /// </summary>
     public bool IncludeWssi { get; set; } = true;
+
+    /// <summary>
+    /// Whether to post local-office Weather Story graphics (the forecaster-made image + caption
+    /// shown on your WFO's weather.gov/&lt;office&gt;/weatherstory page) to this platform.
+    /// Requires WeatherStory.Enabled = true.
+    /// </summary>
+    public bool IncludeWeatherStory { get; set; } = true;
 }
 
 public class InstagramSettings : IPlatformFilterSettings
@@ -237,6 +245,9 @@ public class InstagramSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWssi"/>
     public bool IncludeWssi { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
+    public bool IncludeWeatherStory { get; set; } = true;
 }
 
 public class XSettings : IPlatformFilterSettings
@@ -270,6 +281,9 @@ public class XSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWssi"/>
     public bool IncludeWssi { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
+    public bool IncludeWeatherStory { get; set; } = true;
 
     /// <summary>
     /// Quota guard: max posts per rolling 30-day window, matching X's free-tier limit (500
@@ -310,6 +324,9 @@ public class BlueskySettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWssi"/>
     public bool IncludeWssi { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
+    public bool IncludeWeatherStory { get; set; } = true;
 }
 
 public class MastodonSettings : IPlatformFilterSettings
@@ -341,6 +358,9 @@ public class MastodonSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWssi"/>
     public bool IncludeWssi { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
+    public bool IncludeWeatherStory { get; set; } = true;
 }
 
 public class PushoverSettings : IPlatformFilterSettings
@@ -406,6 +426,9 @@ public class PushoverSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWssi"/>
     public bool IncludeWssi { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
+    public bool IncludeWeatherStory { get; set; } = true;
 }
 
 public class TwilioSettings : IPlatformFilterSettings
@@ -451,6 +474,9 @@ public class TwilioSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWssi"/>
     public bool IncludeWssi { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
+    public bool IncludeWeatherStory { get; set; } = true;
 
     /// <summary>
     /// Cost/quota guard: max SMS sends per rolling 24-hour window, counted per individual message
@@ -503,6 +529,9 @@ public class DiscordDmSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWssi"/>
     public bool IncludeWssi { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
+    public bool IncludeWeatherStory { get; set; } = true;
 }
 
 public class DiscordSettings : IPlatformFilterSettings
@@ -546,6 +575,9 @@ public class DiscordSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWssi"/>
     public bool IncludeWssi { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
+    public bool IncludeWeatherStory { get; set; } = true;
 }
 
 public class TelegramSettings : IPlatformFilterSettings
@@ -588,6 +620,9 @@ public class TelegramSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWssi"/>
     public bool IncludeWssi { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
+    public bool IncludeWeatherStory { get; set; } = true;
 }
 
 public class VoipMsSettings : IPlatformFilterSettings
@@ -640,6 +675,9 @@ public class VoipMsSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWssi"/>
     public bool IncludeWssi { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
+    public bool IncludeWeatherStory { get; set; } = true;
 }
 
 public class MapSettings
@@ -824,6 +862,24 @@ public class WssiSettings
     /// reduce noise, since that category covers a broad area with minimal impact.
     /// </summary>
     public string MinImpact { get; set; } = "Minor";
+}
+
+public class WeatherStorySettings
+{
+    /// <summary>
+    /// Whether to post the "Weather Story" graphics your local NWS office publishes (the tabbed
+    /// image + short forecaster caption on weather.gov/&lt;office&gt;/weatherstory). The office(s)
+    /// are derived from Location.Zones/Location.Counties. Each graphic is posted as its own alert
+    /// with its image, once per issuance. Data source: the office's public wxstory.xml feed.
+    /// </summary>
+    public bool Enabled { get; set; } = false;
+
+    /// <summary>
+    /// Minimum seconds between checks of the office feed. The feed is cached for 3 minutes by
+    /// weather.gov and the bot sends If-Modified-Since, so an unchanged feed costs a tiny 304.
+    /// Default 600 (10 min).
+    /// </summary>
+    public int CheckIntervalSeconds { get; set; } = 600;
 }
 
 /// <summary>

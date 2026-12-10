@@ -18,6 +18,7 @@ public class SocialMediaOrchestrator
     private readonly WpcEroService _ero;
     private readonly WpcPwpfService _pwpf;
     private readonly WpcWssiService _wssi;
+    private readonly WeatherStoryService _weatherStory;
     private readonly AlertTrackerService _tracker;
     private readonly MapService _map;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -43,6 +44,7 @@ public class SocialMediaOrchestrator
         WpcEroService ero,
         WpcPwpfService pwpf,
         WpcWssiService wssi,
+        WeatherStoryService weatherStory,
         AlertTrackerService tracker,
         MapService map,
         IHttpClientFactory httpClientFactory,
@@ -67,6 +69,7 @@ public class SocialMediaOrchestrator
         _ero              = ero;
         _pwpf             = pwpf;
         _wssi             = wssi;
+        _weatherStory     = weatherStory;
         _tracker          = tracker;
         _map              = map;
         _httpClientFactory = httpClientFactory;
@@ -160,6 +163,9 @@ public class SocialMediaOrchestrator
 
         if (_wssi.IsEnabled)
             await CheckWssiAsync(ct);
+
+        if (_weatherStory.IsEnabled)
+            await CheckWeatherStoryAsync(ct);
 
         return (stormCount, watchExpiresUtc);
     }
@@ -280,6 +286,23 @@ public class SocialMediaOrchestrator
         }
     }
 
+    private async Task CheckWeatherStoryAsync(CancellationToken ct)
+    {
+        var stories = await _weatherStory.GetWeatherStoryAlertsAsync();
+
+        foreach (var alert in stories)
+        {
+            if (ct.IsCancellationRequested) break;
+            if (_tracker.HasBeenPosted(alert.Id)) continue;
+
+            _logger.LogInformation("New Weather Story: {Headline}", alert.Headline);
+
+            await DownloadMapImageAsync(alert, ct);
+            await PostToAllPlatformsAsync(alert);
+            _tracker.MarkPosted(alert.Id);
+        }
+    }
+
     private async Task PostToAllPlatformsAsync(NwsAlert alert)
     {
         var all = new (string Name, bool Enabled, IPlatformFilterSettings Filter, Func<Task<bool>> Action)[]
@@ -305,6 +328,7 @@ public class SocialMediaOrchestrator
                 (alert.IsEro && !p.Filter.IncludeEro) ||
                 (alert.IsPwpf && !p.Filter.IncludePwpf) ||
                 (alert.IsWssi && !p.Filter.IncludeWssi) ||
+                (alert.IsWeatherStory && !p.Filter.IncludeWeatherStory) ||
                 !PassesFilter(alert.Severity, p.Filter.MinSeverity) ||
                 !PassesFilter(alert.Event, p.Filter.EventTypes)))
             .Select(p => p.Name)
@@ -321,6 +345,7 @@ public class SocialMediaOrchestrator
                 !(alert.IsEro && !p.Filter.IncludeEro) &&
                 !(alert.IsPwpf && !p.Filter.IncludePwpf) &&
                 !(alert.IsWssi && !p.Filter.IncludeWssi) &&
+                !(alert.IsWeatherStory && !p.Filter.IncludeWeatherStory) &&
                 PassesFilter(alert.Severity, p.Filter.MinSeverity) &&
                 PassesFilter(alert.Event, p.Filter.EventTypes))
             .Select(p => WrapPost(p.Name, p.Action))
@@ -337,6 +362,14 @@ public class SocialMediaOrchestrator
         if (!string.IsNullOrEmpty(alert.MapImageUrl) &&
             await TryDownloadAsync("WeatherImageryPrimary", alert.MapImageUrl, alert, ct))
             return;
+
+        // A Weather Story graphic is the story itself — a generic Mapbox map under a forecaster's
+        // caption would be misleading, so post text-only if the graphic can't be downloaded.
+        if (alert.IsWeatherStory)
+        {
+            _logger.LogWarning("WeatherStory: Graphic unavailable for \"{Headline}\"; posting without image.", alert.Headline);
+            return;
+        }
 
         // Fall back to Mapbox when the primary URL is absent or its download fails. No retry here
         // ("WeatherImageryFallback") — this is already the last resort.
