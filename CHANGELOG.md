@@ -3,6 +3,10 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Fixed Weather Story posts going out without their image.** The map-image download client sent no
+  `User-Agent`, and weather.gov answers that with 403, so every story fell back to text-only. It now
+  sends the same `User-Agent` as the other weather clients.
+
 - **Added Weather Story feed.** New `WeatherStory` block (`Enabled`, `CheckIntervalSeconds`) and
   per-platform `IncludeWeatherStory` flag post the graphics + captions your local NWS office
   publishes on weather.gov/*office*/weatherstory, read from the office's `wxstory.xml` feed. One post

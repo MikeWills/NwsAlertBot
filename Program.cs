@@ -177,7 +177,12 @@ var host = Host.CreateDefaultBuilder(args)
         // (IEM) gets the standard resilience handler like everything else; the Mapbox fallback
         // deliberately doesn't (it's already the last resort, so there's nothing further to fall
         // back to if a retry also fails).
-        services.AddHttpClient("WeatherImageryPrimary").AddStandardResilienceHandler();
+        // weather.gov (Weather Story graphics) returns 403 to requests with no User-Agent, so this
+        // client must send one like every other weather client.
+        services.AddHttpClient("WeatherImageryPrimary", client =>
+        {
+            client.DefaultRequestHeaders.Add("User-Agent", "NwsAlertBot/1.0 (contact@yourorg.com)");
+        }).AddStandardResilienceHandler();
         services.AddHttpClient("WeatherImageryFallback");
 
         // GitHub Releases API check for UpdateCheckService — read-only, occasional, benefits
