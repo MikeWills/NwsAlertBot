@@ -20,6 +20,7 @@ release, see [CONTRIBUTING.md](../CONTRIBUTING.md). For a running history of cha
 8. [WPC Excessive Rainfall Outlook (ERO) — How It Works](#wpc-excessive-rainfall-outlook-ero--how-it-works)
 9. [WPC Winter Weather Outlook (PWPF) — How It Works](#wpc-winter-weather-outlook-pwpf--how-it-works)
    - [WPC Winter Storm Severity Index (WSSI) — How It Works](#wpc-winter-storm-severity-index-wssi--how-it-works)
+   - [Weather Story — How It Works](#weather-story--how-it-works)
 10. [Map Images — Internals](#map-images--internals)
 11. [References](#references)
 
@@ -43,12 +44,12 @@ drives the main loop:
 5. `NwsAlert.FormatPost(maxLength)` formats and truncates the alert text for each platform's
    character limit.
 6. After the main NWS loop, the same `RunAsync` cycle also checks `SpcOutlookService`,
-   `SpcMcdService`, `HwoService`, `WpcEroService`, `WpcPwpfService`, and `WpcWssiService` (if each is individually
+   `SpcMcdService`, `HwoService`, `WpcEroService`, `WpcPwpfService`, `WpcWssiService`, and `WeatherStoryService` (if each is individually
    `Enabled`) — separate synthetic-alert feeds with their own severity assignment (not the NWS
    `Filter*` gate), each self-throttled by its own `CheckIntervalSeconds` in `appsettings.json`
    rather than the main `PollIntervalSeconds`. Posted through the same per-platform pipeline as
    NWS alerts, gated by each platform's own
-   `IncludeSpcOutlooks`/`IncludeSpcMcd`/`IncludeHwo`/`IncludeEro`/`IncludePwpf`/`IncludeWssi` flags.
+   `IncludeSpcOutlooks`/`IncludeSpcMcd`/`IncludeHwo`/`IncludeEro`/`IncludePwpf`/`IncludeWssi`/`IncludeWeatherStory` flags.
 
 **DI pattern**: Settings classes are bound once in `Program.cs` and registered as singletons. Every
 platform service receives its typed `{Platform}Settings` singleton via constructor injection. All
@@ -403,6 +404,7 @@ Each platform block also accepts:
 | `IncludeEro` | Whether WPC Excessive Rainfall Outlook alerts are posted to this platform. Requires `Ero.Enabled = true`. | `true` |
 | `IncludePwpf` | Whether WPC Winter Weather Outlook (PWPF snow/freezing-rain probability) alerts are posted to this platform. Requires `Pwpf.Enabled = true`. | `true` |
 | `IncludeWssi` | Whether WPC Winter Storm Severity Index alerts are posted to this platform. Requires `Wssi.Enabled = true`. | `true` |
+| `IncludeWeatherStory` | Whether local-office Weather Story graphics are posted to this platform. Requires `WeatherStory.Enabled = true`. | `true` |
 
 `Spc` (see [SPC Convective Outlook Monitoring](#spc-convective-outlook-monitoring--how-it-works)):
 
@@ -512,6 +514,22 @@ Per-platform delivery is controlled by the separate `IncludePwpf` flag (default 
 | `MinImpact` | Lowest impact level that counts: `Winter Weather Area`, `Minor`, `Moderate`, `Major`, or `Extreme`. An unknown value falls back to `Minor` with a warning. | `"Minor"` |
 
 Per-platform delivery is controlled by the separate `IncludeWssi` flag (default `true`).
+
+`WeatherStory` (see [Weather Story](#weather-story--how-it-works)):
+
+```json
+"WeatherStory": {
+  "Enabled": false,
+  "CheckIntervalSeconds": 600
+}
+```
+
+| Field | Description | Default |
+|---|---|---|
+| `Enabled` | Whether to post your local NWS office's Weather Story graphics | `false` |
+| `CheckIntervalSeconds` | Minimum seconds between feed checks. weather.gov caches the feed for 3 minutes and the bot sends `If-Modified-Since`, so an unchanged feed costs a 304. | `600` |
+
+Per-platform delivery is controlled by the separate `IncludeWeatherStory` flag (default `true`).
 
 ---
 
@@ -857,6 +875,46 @@ Extreme.
   | Major | Severe |
   | Moderate | Moderate |
   | Minor / Winter Weather Area | Minor |
+
+---
+
+## Weather Story — How It Works
+
+`WeatherStoryService` posts the graphics a local NWS office publishes on
+`https://www.weather.gov/{office}/weatherstory` — a forecaster-made image plus a short caption per
+tab (e.g. "4-Day Forecast", "Weekend Snowfall Potential"). It reads the office's public feed, not
+the HTML page, so there is no scraping and no API key.
+
+- **Feed** — `https://www.weather.gov/source/{office}/wxstory/wxstory.xml`. Each `<graphicast>`
+  has `title`, `description` (the caption), `FullImage`, `order`, `graphicNumber` (the CMS slot),
+  and `StartTime`/`EndTime` in Unix seconds UTC. The root element is a bare `<xml version="1.0">`
+  rather than an XML declaration; it parses as an ordinary element with `XDocument`, so don't swap
+  in a stricter parser.
+- **Which office** — resolved from `Location.Zones`/`Counties` via `NwsZoneService` (same as HWO).
+  State-only config isn't supported.
+- **What counts as current** — `StartTime <= now < EndTime`. The feed keeps expired entries (and
+  some have `StartTime == EndTime`), so this filter is required.
+- **Slots aren't sequential** — `graphicNumber` is an arbitrary CMS slot (gaps and out-of-order are
+  normal), and the image file `Tab{N}FileL.png` is overwritten in place when a slot is reused. The
+  service only ever uses the URL the feed hands it for a *current* entry.
+- **Dedup ID** — `WXSTORY-{OFFICE}-{graphicNumber}-{StartTime}`. Reusing a slot for a new story
+  changes `StartTime`, so it posts again; re-fetching the same story doesn't. Image content isn't
+  hashed — if an office replaces a graphic's image without changing its `StartTime` (not observed),
+  it won't re-post.
+- **Conditional GET** — the feed sends `Last-Modified` (verified: `If-Modified-Since` returns 304).
+  The last body is kept per office and re-evaluated against the clock on a 304, so a story whose
+  `StartTime` is still in the future when first fetched is picked up when it becomes current.
+- **Image** — the feed's `FullImage` URL goes in `MapImageUrl`, so the orchestrator's normal
+  download-then-attach path handles it. Unlike NWS alerts there is **no Mapbox fallback**: a generic
+  map under a forecaster's caption would mislead, so if the download fails the story posts text-only.
+  Instagram requires an image and skips it in that case.
+- **Post text** — `🗒️ {title}` + the caption + the weather.gov page link, with no Issued/Expires/
+  Issued-by lines so short platforms (X, Bluesky) keep the caption. `Severity` is `Unknown`
+  (narrative only, like HWO), so a per-platform `MinSeverity` filter will exclude these.
+- **First run** — every currently-active story posts once on first enable (typically 2–5), then only
+  new issuances.
+- **Rate limits** — NWS publishes none for this feed; the default 10-minute interval plus 304s keeps
+  it light. The shared `User-Agent` is set in `Program.cs`.
 
 ---
 

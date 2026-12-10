@@ -3,6 +3,12 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Added Weather Story feed.** New `WeatherStory` block (`Enabled`, `CheckIntervalSeconds`) and
+  per-platform `IncludeWeatherStory` flag post the graphics + captions your local NWS office
+  publishes on weather.gov/*office*/weatherstory, read from the office's `wxstory.xml` feed. One post
+  per graphic with its image, deduped on slot + `StartTime`; `If-Modified-Since` keeps polling cheap.
+  Off by default. See docs/TECHNICAL.md "Weather Story — How It Works".
+
 - **Docs: README now lists the alert types the bot sends.** New "What Alerts Does the Bot Send?" section near the top groups them as warnings, watches, advisories, statements, updates/cancellations, and the six outlook feeds.
 
 - **Docs: Auto-Update fixes for existing Linux installs.** `docs/TECHNICAL.md` now covers adding the
