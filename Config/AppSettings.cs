@@ -150,6 +150,7 @@ public interface IPlatformFilterSettings
     bool IncludePwpf { get; }
     bool IncludeWssi { get; }
     bool IncludeWeatherStory { get; }
+    bool IncludeCpc { get; }
 }
 
 public class FacebookSettings : IPlatformFilterSettings
@@ -209,6 +210,14 @@ public class FacebookSettings : IPlatformFilterSettings
     /// Requires WeatherStory.Enabled = true.
     /// </summary>
     public bool IncludeWeatherStory { get; set; } = true;
+
+    /// <summary>
+    /// Whether to post NOAA Climate Prediction Center (CPC) Day 8-14 Hazards Outlook alerts — early
+    /// heads-ups that your area is inside a heavy snow / high wind / etc. risk area — to this
+    /// platform. Defaults to false (opt-in, like IncludeHwo): these are low-confidence, days-out
+    /// signals that fit a personal channel better than a public page. Requires Cpc.Enabled = true.
+    /// </summary>
+    public bool IncludeCpc { get; set; } = false;
 }
 
 public class InstagramSettings : IPlatformFilterSettings
@@ -248,6 +257,9 @@ public class InstagramSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
     public bool IncludeWeatherStory { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeCpc"/>
+    public bool IncludeCpc { get; set; } = false;
 }
 
 public class XSettings : IPlatformFilterSettings
@@ -284,6 +296,9 @@ public class XSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
     public bool IncludeWeatherStory { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeCpc"/>
+    public bool IncludeCpc { get; set; } = false;
 
     /// <summary>
     /// Quota guard: max posts per rolling 30-day window, matching X's free-tier limit (500
@@ -327,6 +342,9 @@ public class BlueskySettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
     public bool IncludeWeatherStory { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeCpc"/>
+    public bool IncludeCpc { get; set; } = false;
 }
 
 public class MastodonSettings : IPlatformFilterSettings
@@ -361,6 +379,9 @@ public class MastodonSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
     public bool IncludeWeatherStory { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeCpc"/>
+    public bool IncludeCpc { get; set; } = false;
 }
 
 public class PushoverSettings : IPlatformFilterSettings
@@ -429,6 +450,9 @@ public class PushoverSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
     public bool IncludeWeatherStory { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeCpc"/>
+    public bool IncludeCpc { get; set; } = false;
 }
 
 public class TwilioSettings : IPlatformFilterSettings
@@ -477,6 +501,9 @@ public class TwilioSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
     public bool IncludeWeatherStory { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeCpc"/>
+    public bool IncludeCpc { get; set; } = false;
 
     /// <summary>
     /// Cost/quota guard: max SMS sends per rolling 24-hour window, counted per individual message
@@ -532,6 +559,9 @@ public class DiscordDmSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
     public bool IncludeWeatherStory { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeCpc"/>
+    public bool IncludeCpc { get; set; } = false;
 }
 
 public class DiscordSettings : IPlatformFilterSettings
@@ -578,6 +608,9 @@ public class DiscordSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
     public bool IncludeWeatherStory { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeCpc"/>
+    public bool IncludeCpc { get; set; } = false;
 }
 
 public class TelegramSettings : IPlatformFilterSettings
@@ -623,6 +656,9 @@ public class TelegramSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
     public bool IncludeWeatherStory { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeCpc"/>
+    public bool IncludeCpc { get; set; } = false;
 }
 
 public class VoipMsSettings : IPlatformFilterSettings
@@ -678,6 +714,9 @@ public class VoipMsSettings : IPlatformFilterSettings
 
     /// <inheritdoc cref="FacebookSettings.IncludeWeatherStory"/>
     public bool IncludeWeatherStory { get; set; } = true;
+
+    /// <inheritdoc cref="FacebookSettings.IncludeCpc"/>
+    public bool IncludeCpc { get; set; } = false;
 }
 
 public class MapSettings
@@ -862,6 +901,36 @@ public class WssiSettings
     /// reduce noise, since that category covers a broad area with minimal impact.
     /// </summary>
     public string MinImpact { get; set; } = "Minor";
+}
+
+public class CpcSettings
+{
+    /// <summary>
+    /// Whether to monitor NOAA's Climate Prediction Center (CPC) Day 8-14 Hazards Outlook for the
+    /// locations derived from Location.Zones/Location.Counties. Alerts when a monitored location is
+    /// inside a hazard area (e.g. "Slight Risk of Heavy Snow") for any hazard listed in Hazards, and
+    /// re-posts only on a change: the location entered an area, the risk level or dates changed, or
+    /// it dropped out. CPC issues Monday-Friday only; weekends are simply "no new file".
+    /// </summary>
+    public bool Enabled { get; set; } = false;
+
+    /// <summary>
+    /// Minimum seconds between checks. The bot sends If-Modified-Since, so an unchanged file costs a
+    /// tiny 304. Default 1800 (30 min) — matches Ero/Pwpf/Wssi.
+    /// </summary>
+    public int CheckIntervalSeconds { get; set; } = 1800;
+
+    /// <summary>
+    /// Comma-separated hazards to check, from: snow, wind, prcp (heavy precipitation), temp, heat
+    /// (excessive heat). Unknown values are ignored with a warning. Default "snow,wind".
+    /// </summary>
+    public string Hazards { get; set; } = "snow,wind";
+
+    /// <summary>
+    /// If true (default), post a "No longer in the CPC ... risk area" all-clear when a hazard that
+    /// covered your area no longer does. Set to false to only post when something enters or changes.
+    /// </summary>
+    public bool PostWhenDropped { get; set; } = true;
 }
 
 public class WeatherStorySettings

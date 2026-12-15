@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.IO.Converters;
@@ -70,4 +71,27 @@ internal static class PolygonGeometry
     }
 
     internal static string ToGeoJson(Geometry geometry) => JsonSerializer.Serialize(geometry, JsonOptions);
+
+    /// <summary>KML coordinates: whitespace-separated "lon,lat[,alt]" tuples; returns a closed ring, or null if there are too few valid points.</summary>
+    internal static LinearRing? ParseRing(string? coordinates, GeometryFactory factory)
+    {
+        if (string.IsNullOrWhiteSpace(coordinates)) return null;
+
+        var coords = new List<Coordinate>();
+        foreach (var tuple in coordinates.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = tuple.Split(',');
+            if (parts.Length < 2) continue;
+            if (!double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var lon)) continue;
+            if (!double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var lat)) continue;
+            coords.Add(new Coordinate(lon, lat));
+        }
+
+        if (coords.Count < 3) return null;
+        if (!coords[0].Equals2D(coords[^1])) coords.Add(coords[0].Copy());
+        if (coords.Count < 4) return null;
+
+        try { return factory.CreateLinearRing(coords.ToArray()); }
+        catch { return null; }
+    }
 }

@@ -26,3 +26,4 @@ tailscale-setup.md
 *.user
 .DS_Store
 Thumbs.db
+cpc_state.txt

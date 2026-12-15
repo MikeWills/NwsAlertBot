@@ -3,6 +3,14 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Added CPC Day 8-14 Hazards Outlook feed.** New `Cpc` block (`Enabled`, `CheckIntervalSeconds`,
+  `Hazards`, `PostWhenDropped`) and per-platform `IncludeCpc` flag (default `false` everywhere —
+  opt-in) post an early heads-up when your area is inside a CPC heavy snow / high wind / heavy
+  precipitation / temperature / heat risk area 8–14 days out. Posts again only when something
+  changes (entered, level or dates changed) plus an optional "no longer in the area" all-clear,
+  tracked in `cpc_state.txt`. The KML ring parser moved from `WpcPwpfService` into `PolygonGeometry`
+  so both feeds share it.
+
 - **Fixed Weather Story posts going out without their image.** The map-image download client sent no
   `User-Agent`, and weather.gov answers that with 403, so every story fell back to text-only. It now
   sends the same `User-Agent` as the other weather clients.
