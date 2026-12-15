@@ -369,11 +369,11 @@ public class WpcPwpfService
             var name = placemark.Element(Kml + "name")?.Value.Trim();
             if (!int.TryParse(name, NumberStyles.Integer, CultureInfo.InvariantCulture, out int level)) continue;
 
-            var shell = ParseRing(polygonEl.Element(Kml + "outerBoundaryIs")?.Descendants(Kml + "coordinates").FirstOrDefault()?.Value, factory);
+            var shell = PolygonGeometry.ParseRing(polygonEl.Element(Kml + "outerBoundaryIs")?.Descendants(Kml + "coordinates").FirstOrDefault()?.Value, factory);
             if (shell == null) continue;
 
             var holes = polygonEl.Elements(Kml + "innerBoundaryIs")
-                .Select(h => ParseRing(h.Descendants(Kml + "coordinates").FirstOrDefault()?.Value, factory))
+                .Select(h => PolygonGeometry.ParseRing(h.Descendants(Kml + "coordinates").FirstOrDefault()?.Value, factory))
                 .Where(h => h != null)
                 .Cast<LinearRing>()
                 .ToArray();
@@ -382,29 +382,6 @@ public class WpcPwpfService
         }
 
         return contour;
-    }
-
-    // KML coordinates: whitespace-separated "lon,lat[,alt]" tuples.
-    private static LinearRing? ParseRing(string? coordinates, GeometryFactory factory)
-    {
-        if (string.IsNullOrWhiteSpace(coordinates)) return null;
-
-        var coords = new List<Coordinate>();
-        foreach (var tuple in coordinates.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-        {
-            var parts = tuple.Split(',');
-            if (parts.Length < 2) continue;
-            if (!double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var lon)) continue;
-            if (!double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var lat)) continue;
-            coords.Add(new Coordinate(lon, lat));
-        }
-
-        if (coords.Count < 3) return null;
-        if (!coords[0].Equals2D(coords[^1])) coords.Add(coords[0].Copy());
-        if (coords.Count < 4) return null;
-
-        try { return factory.CreateLinearRing(coords.ToArray()); }
-        catch { return null; }
     }
 
     /// <summary>Parses "Valid 00Z 09/12/2026 - 00Z 09/13/2026" into UTC start/end.</summary>

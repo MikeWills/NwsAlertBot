@@ -75,6 +75,7 @@ var host = Host.CreateDefaultBuilder(args)
         var pwpfSettings      = cfg.GetSection("Pwpf").Get<PwpfSettings>()           ?? new PwpfSettings();
         var wssiSettings      = cfg.GetSection("Wssi").Get<WssiSettings>()           ?? new WssiSettings();
         var weatherStorySettings = cfg.GetSection("WeatherStory").Get<WeatherStorySettings>() ?? new WeatherStorySettings();
+        var cpcSettings       = cfg.GetSection("Cpc").Get<CpcSettings>()             ?? new CpcSettings();
         var updateSettings    = cfg.GetSection("Update").Get<UpdateSettings>()       ?? new UpdateSettings();
 
         // Register settings as singletons
@@ -100,10 +101,11 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddSingleton(pwpfSettings);
         services.AddSingleton(wssiSettings);
         services.AddSingleton(weatherStorySettings);
+        services.AddSingleton(cpcSettings);
         services.AddSingleton(updateSettings);
 
         // HttpClients — each service gets its own typed client.
-        // The read-only weather/mapping feeds (NWS, SPC, HWO, WPC ERO/PWPF/WSSI, IEM, Mapbox) get a
+        // The read-only weather/mapping feeds (NWS, SPC, HWO, WPC ERO/PWPF/WSSI, CPC, IEM, Mapbox) get a
         // standard resilience handler (retry + circuit breaker + timeouts) since they're all
         // idempotent GETs against occasionally-flaky government/free-tier APIs polled every few
         // minutes anyway — a transient failure just means waiting for the next poll otherwise.
@@ -162,6 +164,10 @@ var host = Host.CreateDefaultBuilder(args)
             client.DefaultRequestHeaders.Add("User-Agent", "NwsAlertBot/1.0 (contact@yourorg.com)");
         }).AddStandardResilienceHandler();
         services.AddHttpClient<WeatherStoryService>(client =>
+        {
+            client.DefaultRequestHeaders.Add("User-Agent", "NwsAlertBot/1.0 (contact@yourorg.com)");
+        }).AddStandardResilienceHandler();
+        services.AddHttpClient<CpcHazardsService>(client =>
         {
             client.DefaultRequestHeaders.Add("User-Agent", "NwsAlertBot/1.0 (contact@yourorg.com)");
         }).AddStandardResilienceHandler();

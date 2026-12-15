@@ -53,6 +53,7 @@ The bot sends two kinds of alerts for the area you configure:
 - **WPC Winter Weather Outlook** — the chance of significant snow or ice.
 - **WPC Winter Storm Severity Index** — how big an impact a winter storm is expected to have.
 - **Weather Story** — the graphics and short captions your local NWS office posts for the day's top weather topics.
+- **CPC 8-14 Day Hazards Outlook** — an early heads-up, 8 to 14 days out, that your area is in a heavy snow, high wind, or heavy precipitation risk area.
 
 You choose which of these you receive, and on which platform. See
 [Alert Filtering](#alert-filtering) for the official alerts and
@@ -631,6 +632,7 @@ and per-platform severity-mapping tables for each are in docs/TECHNICAL.md, link
 | **WPC Winter Weather Outlook (PWPF)** | Day 1/2 probability of ≥1/4/8/12" of snow (and ≥0.10/0.25" of freezing rain) in 24 hours; posts when the chance reaches 40% and re-posts only if the forecast goes up | `"Pwpf": { "Enabled": true, "CheckIntervalSeconds": 1800 }` | [docs/TECHNICAL.md](docs/TECHNICAL.md#wpc-winter-weather-outlook-pwpf--how-it-works) |
 | **Weather Story** | The forecaster-made graphics and short captions your local NWS office posts on its weather.gov/*office*/weatherstory page (e.g. "4-Day Forecast", "Weekend Snowfall Potential") — one post per graphic, each with its image | `"WeatherStory": { "Enabled": true, "CheckIntervalSeconds": 600 }` | [docs/TECHNICAL.md](docs/TECHNICAL.md#weather-story--how-it-works) |
 | **WPC Winter Storm Severity Index (WSSI)** | How much impact a winter storm is expected to have over the next 3 days (Minor → Extreme), for overall impact plus snow amount, snow load, ice, and blowing snow — one post listing each | `"Wssi": { "Enabled": true, "CheckIntervalSeconds": 1800 }` | [docs/TECHNICAL.md](docs/TECHNICAL.md#wpc-winter-storm-severity-index-wssi--how-it-works) |
+| **CPC Day 8-14 Hazards Outlook** | An early "start watching this" heads-up when your area is inside a Climate Prediction Center heavy snow / high wind / heavy precipitation risk area 8–14 days out; posts again only when something changes (entered, risk level or dates changed, or no longer in the area). Off by default on every platform — see below | `"Cpc": { "Enabled": true, "CheckIntervalSeconds": 1800, "Hazards": "snow,wind" }` | [docs/TECHNICAL.md](docs/TECHNICAL.md#cpc-day-8-14-hazards-outlook--how-it-works) |
 
 HWO is long-form text (no map image) intended primarily for personal use — its per-platform flag,
 `IncludeHwo`, defaults to `false` (opt-in) rather than `true` like the others. A common setup
@@ -640,6 +642,16 @@ is enabling it only on a personal Discord DM or Telegram chat:
 "DiscordDm": {
   "Enabled": true,
   "IncludeHwo": true
+}
+```
+
+The CPC outlook is a low-confidence, days-out heads-up, so its per-platform flag, `IncludeCpc`,
+also defaults to `false`. Turn it on only where you want it, for example a personal Pushover:
+
+```json
+"Pushover": {
+  "Enabled": true,
+  "IncludeCpc": true
 }
 ```
 

@@ -77,6 +77,9 @@ public class NwsAlert
     /// <summary>True when this alert was synthesized by WeatherStoryService (a local WFO's Weather Story graphic). The graphic is carried in MapImageUrl/MapImageBytes; the forecaster caption is in Instruction.</summary>
     public bool IsWeatherStory { get; set; }
 
+    /// <summary>True when this alert was synthesized by CpcHazardsService (CPC Day 8-14 Hazards Outlook).</summary>
+    public bool IsCpc { get; set; }
+
     /// <summary>PWPF only: the highest accumulation threshold (inches) that met Pwpf.MinProbabilityPercent — the one that triggered the post.</summary>
     public double PwpfThreshold { get; set; }
 

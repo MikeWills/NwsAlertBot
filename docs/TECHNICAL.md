@@ -21,6 +21,7 @@ release, see [CONTRIBUTING.md](../CONTRIBUTING.md). For a running history of cha
 9. [WPC Winter Weather Outlook (PWPF) — How It Works](#wpc-winter-weather-outlook-pwpf--how-it-works)
    - [WPC Winter Storm Severity Index (WSSI) — How It Works](#wpc-winter-storm-severity-index-wssi--how-it-works)
    - [Weather Story — How It Works](#weather-story--how-it-works)
+   - [CPC Day 8-14 Hazards Outlook — How It Works](#cpc-day-8-14-hazards-outlook--how-it-works)
 10. [Map Images — Internals](#map-images--internals)
 11. [References](#references)
 
@@ -44,12 +45,12 @@ drives the main loop:
 5. `NwsAlert.FormatPost(maxLength)` formats and truncates the alert text for each platform's
    character limit.
 6. After the main NWS loop, the same `RunAsync` cycle also checks `SpcOutlookService`,
-   `SpcMcdService`, `HwoService`, `WpcEroService`, `WpcPwpfService`, `WpcWssiService`, and `WeatherStoryService` (if each is individually
+   `SpcMcdService`, `HwoService`, `WpcEroService`, `WpcPwpfService`, `WpcWssiService`, `WeatherStoryService`, and `CpcHazardsService` (if each is individually
    `Enabled`) — separate synthetic-alert feeds with their own severity assignment (not the NWS
    `Filter*` gate), each self-throttled by its own `CheckIntervalSeconds` in `appsettings.json`
    rather than the main `PollIntervalSeconds`. Posted through the same per-platform pipeline as
    NWS alerts, gated by each platform's own
-   `IncludeSpcOutlooks`/`IncludeSpcMcd`/`IncludeHwo`/`IncludeEro`/`IncludePwpf`/`IncludeWssi`/`IncludeWeatherStory` flags.
+   `IncludeSpcOutlooks`/`IncludeSpcMcd`/`IncludeHwo`/`IncludeEro`/`IncludePwpf`/`IncludeWssi`/`IncludeWeatherStory`/`IncludeCpc` flags.
 
 **DI pattern**: Settings classes are bound once in `Program.cs` and registered as singletons. Every
 platform service receives its typed `{Platform}Settings` singleton via constructor injection. All
@@ -405,6 +406,7 @@ Each platform block also accepts:
 | `IncludePwpf` | Whether WPC Winter Weather Outlook (PWPF snow/freezing-rain probability) alerts are posted to this platform. Requires `Pwpf.Enabled = true`. | `true` |
 | `IncludeWssi` | Whether WPC Winter Storm Severity Index alerts are posted to this platform. Requires `Wssi.Enabled = true`. | `true` |
 | `IncludeWeatherStory` | Whether local-office Weather Story graphics are posted to this platform. Requires `WeatherStory.Enabled = true`. | `true` |
+| `IncludeCpc` | Whether CPC Day 8-14 Hazards Outlook alerts are posted to this platform. Requires `Cpc.Enabled = true`. Defaults to `false` — a low-confidence, days-out heads-up; enable it selectively (e.g. Pushover). | `false` |
 
 `Spc` (see [SPC Convective Outlook Monitoring](#spc-convective-outlook-monitoring--how-it-works)):
 
@@ -530,6 +532,26 @@ Per-platform delivery is controlled by the separate `IncludeWssi` flag (default 
 | `CheckIntervalSeconds` | Minimum seconds between feed checks. weather.gov caches the feed for 3 minutes and the bot sends `If-Modified-Since`, so an unchanged feed costs a 304. | `600` |
 
 Per-platform delivery is controlled by the separate `IncludeWeatherStory` flag (default `true`).
+
+`Cpc` (see [CPC Day 8-14 Hazards Outlook](#cpc-day-8-14-hazards-outlook--how-it-works)):
+
+```json
+"Cpc": {
+  "Enabled": false,
+  "CheckIntervalSeconds": 1800,
+  "Hazards": "snow,wind",
+  "PostWhenDropped": true
+}
+```
+
+| Field | Description | Default |
+|---|---|---|
+| `Enabled` | Whether to monitor the CPC Day 8-14 Hazards Outlook | `false` |
+| `CheckIntervalSeconds` | Minimum seconds between checks. The bot sends `If-Modified-Since`, so an unchanged file (CPC issues Mon–Fri only) costs a 304. | `1800` |
+| `Hazards` | Comma-separated hazards to check, from `snow`, `wind`, `prcp`, `temp`, `heat`. Unknown values are ignored with a warning. | `"snow,wind"` |
+| `PostWhenDropped` | Also post a "No longer in the CPC … risk area" all-clear when a hazard stops covering your area | `true` |
+
+Per-platform delivery is controlled by the separate `IncludeCpc` flag (default **`false`**).
 
 ---
 
@@ -915,6 +937,58 @@ the HTML page, so there is no scraping and no API key.
   new issuances.
 - **Rate limits** — NWS publishes none for this feed; the default 10-minute interval plus 304s keeps
   it light. The shared `User-Agent` is set in `Program.cs`.
+
+---
+
+## CPC Day 8-14 Hazards Outlook — How It Works
+
+`CpcHazardsService` watches NOAA's [Climate Prediction Center Day 8-14 Hazards Outlook](https://www.cpc.ncep.noaa.gov/products/predictions/threats/threats.php)
+and gives an early "start watching this" heads-up when a monitored location is inside a hazard
+area 8 to 14 days out. Locations are the centroids of `Location.Zones`/`Counties` (via
+`NwsZoneService`, as for ERO/WSSI); state-only config isn't supported.
+
+- **Data** — one KML per hazard in the same directory as the page: `snow_prob_D8_14.kml`,
+  `wind_prob_D8_14.kml`, `prcp_prob_D8_14.kml`, `temp_prob_D8_14.kml`, `excess_heat_prob_D8_14.kml`
+  (the deterministic `*_D8_14.kml` files were empty when checked, so only the `_prob_` files are
+  used). CPC issues Monday–Friday around 3 PM Eastern. Files carry `Last-Modified`; the bot sends
+  `If-Modified-Since` (verified: 304), so weekends and unchanged files cost almost nothing and a 304 is
+  never an error.
+- **KML shape** — each `<Placemark>` is one hazard area: `<MultiGeometry>` holding one or more
+  `<Polygon>`s (with `innerBoundaryIs` holes handled, though none has been seen), and a CDATA HTML
+  table in `<description>` with `Label` ("Slight Risk of Heavy Snow"), `Start_Date`, `End_Date`
+  (`MM/dd/yyyy`, no time zone) and `Start_Dt2`/`End_Dt2` (`<Null>` so far; a real second window is
+  treated as an extra area). The table is read with tolerant regexes, not a schema. The level is the
+  first word of the label (Slight / Moderate / High). Several placemarks of the same hazard with
+  different dates can overlap; each is checked separately.
+- **What changes post** — per hazard, the bot builds the set of `(label, level, start, end)` tuples
+  covering any monitored location and diffs it against the set saved last time:
+  - a tuple that is **new** (entered an area, level changed, dates changed) → one alert, sent as an
+    **Update** (`🔄 UPDATE:` prefix) if the hazard already had something saved;
+  - the hazard going from something to **nothing** (with `PostWhenDropped`) → one "No longer in the
+    CPC … risk area" alert, sent as a **Cancel** (`✅ CANCELLED:` prefix) with the last-seen level's
+    severity so every platform that got the entry also gets the exit;
+  - one window ending while another remains → silent; identical tuples → nothing.
+- **State file `cpc_state.txt`** — one line per tuple (`hazard<TAB>label<TAB>level<TAB>start<TAB>end`),
+  written after a check that changed something. `AlertTrackerService` alone can't do this job: it only
+  knows "was this ID posted", can't answer "was the location in the area last time", and forgets IDs
+  after 7 days. Deleting the file makes every currently-active area post once more. If it can't be
+  written, a warning is logged and a restart may re-post.
+- **Dedup ID** — `CPC-{hazard}-{level}-{start}-{end}-{lastModified}` (and `CPC-{hazard}-CLEAR-{lastModified}`).
+  The state diff decides *whether* to post; the Last-Modified suffix only keeps each decision's ID
+  unique so a window that goes A→B→A within 7 days isn't swallowed by the tracker. It does not
+  cause a re-post every weekday, because an unchanged set never reaches the tracker.
+- **Severity** — Slight → `Minor`, Moderate → `Moderate`, High → `Severe`; deliberately low because
+  it is days out. Platform `MinSeverity` is an allow-list, like every other feed.
+- **Post text** — `Headline` is the label plus the window (`Slight Risk of Heavy Snow, Wed Dec 23 - Sat
+  Dec 26`); `Expires` is the end of `End_Date` in `Location.TimeZone`; the body says it is an early
+  heads-up and links the CPC page. The counties are not named — alerts say "Monitored Area".
+- **Image** — CPC's national map PNG (`snow_probhazards_d8_14_contours.png`,
+  `wind_probhazards_…`, `precip_probhazards_…` (note: `precip`, not `prcp`), `temp_probhazards_…`);
+  heat has no image of its own and uses the combined `hazards_d8_14_contours.png`. If the download
+  fails it falls back to Mapbox like WSSI/PWPF.
+- **Why `IncludeCpc` defaults to `false`** — Slight is only about a 20–40% chance of the hazard
+  somewhere in the area, 8–14 days out, so it suits a personal channel (e.g. Pushover), not a public page.
+- **HTTP** — a read-only GET with the standard resilience handler; the shared `User-Agent` is set in `Program.cs`.
 
 ---
 

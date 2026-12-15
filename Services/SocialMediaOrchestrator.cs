@@ -19,6 +19,7 @@ public class SocialMediaOrchestrator
     private readonly WpcPwpfService _pwpf;
     private readonly WpcWssiService _wssi;
     private readonly WeatherStoryService _weatherStory;
+    private readonly CpcHazardsService _cpc;
     private readonly AlertTrackerService _tracker;
     private readonly MapService _map;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -45,6 +46,7 @@ public class SocialMediaOrchestrator
         WpcPwpfService pwpf,
         WpcWssiService wssi,
         WeatherStoryService weatherStory,
+        CpcHazardsService cpc,
         AlertTrackerService tracker,
         MapService map,
         IHttpClientFactory httpClientFactory,
@@ -70,6 +72,7 @@ public class SocialMediaOrchestrator
         _pwpf             = pwpf;
         _wssi             = wssi;
         _weatherStory     = weatherStory;
+        _cpc              = cpc;
         _tracker          = tracker;
         _map              = map;
         _httpClientFactory = httpClientFactory;
@@ -166,6 +169,9 @@ public class SocialMediaOrchestrator
 
         if (_weatherStory.IsEnabled)
             await CheckWeatherStoryAsync(ct);
+
+        if (_cpc.IsEnabled)
+            await CheckCpcAsync(ct);
 
         return (stormCount, watchExpiresUtc);
     }
@@ -303,6 +309,23 @@ public class SocialMediaOrchestrator
         }
     }
 
+    private async Task CheckCpcAsync(CancellationToken ct)
+    {
+        var cpcAlerts = await _cpc.GetCpcAlertsAsync();
+
+        foreach (var alert in cpcAlerts)
+        {
+            if (ct.IsCancellationRequested) break;
+            if (_tracker.HasBeenPosted(alert.Id)) continue;
+
+            _logger.LogInformation("New CPC Day 8-14 hazard: [{Severity}] {Headline}", alert.Severity, alert.Headline);
+
+            await DownloadMapImageAsync(alert, ct);
+            await PostToAllPlatformsAsync(alert);
+            _tracker.MarkPosted(alert.Id);
+        }
+    }
+
     private async Task PostToAllPlatformsAsync(NwsAlert alert)
     {
         var all = new (string Name, bool Enabled, IPlatformFilterSettings Filter, Func<Task<bool>> Action)[]
@@ -329,6 +352,7 @@ public class SocialMediaOrchestrator
                 (alert.IsPwpf && !p.Filter.IncludePwpf) ||
                 (alert.IsWssi && !p.Filter.IncludeWssi) ||
                 (alert.IsWeatherStory && !p.Filter.IncludeWeatherStory) ||
+                (alert.IsCpc && !p.Filter.IncludeCpc) ||
                 !PassesFilter(alert.Severity, p.Filter.MinSeverity) ||
                 !PassesFilter(alert.Event, p.Filter.EventTypes)))
             .Select(p => p.Name)
@@ -346,6 +370,7 @@ public class SocialMediaOrchestrator
                 !(alert.IsPwpf && !p.Filter.IncludePwpf) &&
                 !(alert.IsWssi && !p.Filter.IncludeWssi) &&
                 !(alert.IsWeatherStory && !p.Filter.IncludeWeatherStory) &&
+                !(alert.IsCpc && !p.Filter.IncludeCpc) &&
                 PassesFilter(alert.Severity, p.Filter.MinSeverity) &&
                 PassesFilter(alert.Event, p.Filter.EventTypes))
             .Select(p => WrapPost(p.Name, p.Action))
