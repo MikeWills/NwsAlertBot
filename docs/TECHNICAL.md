@@ -432,6 +432,51 @@ Each platform block also accepts:
 | `IncludeWeatherStory` | Whether local-office Weather Story graphics are posted to this platform. Requires `WeatherStory.Enabled = true`. | `true` |
 | `IncludeCpc` | Whether CPC Day 8-14 Hazards Outlook alerts are posted to this platform. Requires `Cpc.Enabled = true`. Defaults to `false` — a low-confidence, days-out heads-up; enable it selectively (e.g. Pushover). | `false` |
 
+#### Delivery platform settings
+
+Every platform block also has `Enabled` (default `false`), the filter fields above, and its own
+credentials. How to obtain each credential is in the README's
+[API Credentials](../README.md#api-credentials) and
+[Push / SMS Notifications](../README.md#push--sms-notifications) sections; this is the field list.
+
+| Platform | Field | Description | Default |
+|---|---|---|---|
+| `Facebook` | `PageAccessToken` | Never-expiring Page access token, derived from a long-lived *User* token (not a Business Manager System User token — see the README gotcha) | `""` |
+| | `PageId` | Numeric ID of the Facebook Page to post to. Pages only; personal profiles aren't supported by the Graph API | `""` |
+| `Instagram` | `PageAccessToken` | Long-lived Page token for the Page linked to the Instagram account | `""` |
+| | `InstagramAccountId` | Instagram Business/Creator account ID | `""` |
+| | `ImageUrl` | Public URL of a fallback image attached to posts that have no map image. Instagram requires an image; with none the post is skipped with a warning | `""` |
+| `X` | `ApiKey`, `ApiSecret` | OAuth 1.0a consumer key and secret | `""` |
+| | `AccessToken`, `AccessTokenSecret` | OAuth 1.0a user token and secret (must have write permission) | `""` |
+| | `MaxPostsPerMonth` | Quota guard: posts per rolling 30-day window; 500 matches the free tier, raise it on Basic (3,000). Persists in `x_post_count.txt`. `0` = no limit | `500` |
+| `Bluesky` | `Handle` | Account handle, e.g. `yourname.bsky.social` | `""` |
+| | `AppPassword` | An App Password (Settings → Privacy and Security), not the main account password | `""` |
+| `Mastodon` | `InstanceUrl` | Base URL of your instance, e.g. `https://mastodon.social` | `""` |
+| | `AccessToken` | Bearer token with `write:statuses` (and `write:media` for images) | `""` |
+| `Discord` | `WebhookUrls` | One or more webhook URLs; each posts to its own channel | `[]` |
+| | `Username` | Optional display name override for webhook posts; empty uses the webhook's own name | `""` |
+| `DiscordDm` | `BotToken` | Bot token from the Discord Developer Portal | `""` |
+| | `UserIds` | Discord user IDs to DM (Developer Mode → Copy User ID). Every listed user gets every alert | `[]` |
+| `Telegram` | `BotToken` | Token from @BotFather | `""` |
+| | `ChatId` | Destination chat: numeric ID for a private chat, or `@channelname` / `-100…` for a channel the bot administers | `""` |
+| `Pushover` | `ApiToken` | Application API token | `""` |
+| | `UserKey` | User or group key | `""` |
+| | `DefaultPriority` | `-2` silent, `-1` quiet, `0` normal, `1` high, `2` emergency | `1` |
+| | `ExtremePriority` | Priority used for Extreme-severity alerts | `2` |
+| | `EmergencyRetrySeconds` | Priority 2 only: retry interval until acknowledged (minimum 30) | `60` |
+| | `EmergencyExpireSeconds` | Priority 2 only: how long to keep retrying (maximum 10800) | `3600` |
+| | `Sound` | Pushover sound name; empty uses the user's default | `"siren"` |
+| `Twilio` | `AccountSid`, `AuthToken` | From the Twilio console | `""` |
+| | `FromNumber` | Your Twilio number, E.164 (`+15551234567`) | `""` |
+| | `ToNumbers` | Recipient numbers, E.164; every number gets every alert | `[]` |
+| | `MaxSmsPerDay` | Cost guard: SMS per rolling 24 h, counted per message (one alert to 3 numbers = 3). Persists in `twilio_sms_count.txt`. `0` = no limit | `100` |
+| `VoipMs` | `ApiUsername`, `ApiPassword` | VoIP.ms API credentials (separate from the account password; your server's IP must be allowed on the API page) | `""` |
+| | `Did` | Your VoIP.ms number to send from, digits only | `""` |
+| | `ToNumbers` | Recipient numbers, digits only | `[]` |
+
+`Map` and `Update` are documented in the README ([Map Images](../README.md#map-images-mapbox),
+[Auto-Update](../README.md#auto-update)) and in [Auto-Update — Full Reference](#auto-update--full-reference).
+
 `Spc` (see [SPC Convective Outlook Monitoring](#spc-convective-outlook-monitoring--how-it-works)):
 
 ```json

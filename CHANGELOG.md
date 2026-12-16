@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Config reference now lists every platform credential field.** `docs/TECHNICAL.md` "Delivery platform settings" covers each platform's own fields (e.g. `Facebook.PageId`, `Bluesky.Handle`, `Mastodon.InstanceUrl`, X's four OAuth fields) with defaults, which were previously undocumented.
+
 - **Startup config summary and warnings.** On startup the bot now logs a `Config:` line per enabled platform (which feeds it accepts, its `MinSeverity`/`EventTypes`) and warns about settings that can never work: an unknown severity in `Nws.FilterSeverity`, `Polling.ActiveAlertMinSeverity` or a platform's `MinSeverity`, and an enabled feed that no enabled platform includes (e.g. `Cpc.Enabled` with every `IncludeCpc` false). The blank-list convention is now written down in `docs/TECHNICAL.md` "Blank values and startup checks". `appsettings.json` header comments updated for all eight feeds. README's "Additional Alert Feeds" heading now covers all eight feeds (anchor is `#additional-alert-feeds`) and points to the `Config:` startup lines.
 
 - **`Cpc.Hazards` blank now means all hazards.** An empty `"Hazards": ""` used to check nothing, silently, unlike every other allow-list where blank means no filter. It now checks all five (`snow`, `wind`, `prcp`, `temp`, `heat`); a value containing only unknown names still checks nothing.
