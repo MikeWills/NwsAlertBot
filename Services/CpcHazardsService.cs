@@ -230,12 +230,20 @@ public class CpcHazardsService
 
     internal static string ImageFile(string hazard) => Images[hazard];
 
-    /// <summary>Splits Cpc.Hazards into known, lower-cased, de-duplicated keys; unknown keys are returned separately.</summary>
+    private static readonly string[] AllHazards = { "snow", "wind", "prcp", "temp", "heat" };
+
+    /// <summary>
+    /// Splits Cpc.Hazards into known, lower-cased, de-duplicated keys; unknown keys are returned
+    /// separately. A blank value means all hazards (matching the other allow-lists); a value with
+    /// only unknown keys checks nothing, so a typo never silently widens to everything.
+    /// </summary>
     internal static List<string> ParseHazards(string? configured, out List<string> unknown)
     {
         var known = new List<string>();
         unknown = new();
-        foreach (var raw in (configured ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var entries = (configured ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (entries.Length == 0) return AllHazards.ToList(); // blank = no filter, like every other allow-list
+        foreach (var raw in entries)
         {
             var key = raw.ToLowerInvariant();
             if (!Files.ContainsKey(key)) { unknown.Add(key); continue; }

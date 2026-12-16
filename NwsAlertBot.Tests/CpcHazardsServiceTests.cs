@@ -348,6 +348,28 @@ public class CpcHazardsServiceTests
         Assert.Equal(new[] { "hail" }, unknown);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public void ParseHazards_BlankMeansAllHazards(string? configured)
+    {
+        var hazards = ParseHazards(configured, out var unknown);
+
+        Assert.Equal(new[] { "snow", "wind", "prcp", "temp", "heat" }, hazards);
+        Assert.Empty(unknown);
+    }
+
+    [Fact]
+    public void ParseHazards_OnlyUnknownValuesChecksNothing()
+    {
+        // A typo must not silently widen to "everything".
+        var hazards = ParseHazards("hail", out var unknown);
+
+        Assert.Empty(hazards);
+        Assert.Equal(new[] { "hail" }, unknown);
+    }
+
     // ── State file ────────────────────────────────────────────────────────────
 
     [Fact]

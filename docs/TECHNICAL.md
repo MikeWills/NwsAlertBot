@@ -548,7 +548,7 @@ Per-platform delivery is controlled by the separate `IncludeWeatherStory` flag (
 |---|---|---|
 | `Enabled` | Whether to monitor the CPC Day 8-14 Hazards Outlook | `false` |
 | `CheckIntervalSeconds` | Minimum seconds between checks. The bot sends `If-Modified-Since`, so an unchanged file (CPC issues Mon–Fri only) costs a 304. | `1800` |
-| `Hazards` | Comma-separated hazards to check, from `snow`, `wind`, `prcp`, `temp`, `heat`. Unknown values are ignored with a warning. | `"snow,wind"` |
+| `Hazards` | Comma-separated hazards to check, from `snow`, `wind`, `prcp`, `temp`, `heat`. Blank means all five. Unknown values are ignored with a warning (a value with only unknown entries checks nothing). | `"snow,wind"` |
 | `PostWhenDropped` | Also post a "No longer in the CPC … risk area" all-clear when a hazard stops covering your area | `true` |
 
 Per-platform delivery is controlled by the separate `IncludeCpc` flag (default **`false`**).

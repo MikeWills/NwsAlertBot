@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **`Cpc.Hazards` blank now means all hazards.** An empty `"Hazards": ""` used to check nothing, silently, unlike every other allow-list where blank means no filter. It now checks all five (`snow`, `wind`, `prcp`, `temp`, `heat`); a value containing only unknown names still checks nothing.
+
 - **Release tags no longer use a `v` prefix.** New releases are tagged `YYYY.MM.PATCH` (e.g. `2026.12.3`), matching the global convention. `release.yml` now triggers on `[0-9]*` as well as legacy `v*`; the last `v` tag is `v2026.12.2`. Auto-Update already handled both forms.
 
 - **Added CPC Day 8-14 Hazards Outlook feed.** New `Cpc` block (`Enabled`, `CheckIntervalSeconds`,
