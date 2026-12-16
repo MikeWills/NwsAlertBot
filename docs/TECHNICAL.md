@@ -278,7 +278,31 @@ run `update.ps1` by hand for a while, or watch the logs closely the first few ti
 
 All configuration lives in `appsettings.json`. Settings are grouped by what they govern:
 `Location` and `Polling` are shared across every alert feed; `Nws`, `Spc`, `SpcMcd`, `Hwo`, `Ero`,
-and `Pwpf` are each one specific feed's own settings; everything else is a delivery platform.
+`Pwpf`, `Wssi`, `WeatherStory`, and `Cpc` are each one specific feed's own settings; everything else is a delivery platform.
+
+### Blank values and startup checks
+
+One rule for every comma-separated list setting:
+
+| Kind | Settings | Blank means |
+|---|---|---|
+| **Filter** (narrows what posts) | `Nws.Filter*`, `Nws.AdditionalEventTypes`, per-platform `MinSeverity` / `EventTypes`, `Polling.ActiveAlertMinSeverity` | No restriction — everything passes. |
+| **Selector** (chooses what to monitor) | `Cpc.Hazards` | Everything available (all five hazards). |
+| **On/off switch** | `Pwpf.SnowThresholds`, `Pwpf.IceThresholds` | That precipitation type is off — the one deliberate exception, because blanking it is how you disable it. |
+
+A non-blank list that matches nothing (a typo) silently blocks everything, so the bot now checks at
+startup (`ConfigReport`) and logs a `Config:` line per enabled platform — which feeds it accepts and
+its `MinSeverity`/`EventTypes` — plus a `Config:` **warning** for:
+
+- an unknown severity in `Nws.FilterSeverity`, `Polling.ActiveAlertMinSeverity` or a platform's `MinSeverity`
+  (valid: Minor, Moderate, Severe, Extreme, Unknown);
+- an enabled feed that no enabled platform accepts (e.g. `Cpc.Enabled` with every `IncludeCpc` false),
+  which can never post.
+
+`EventTypes` is not validated — NWS event names are open-ended.
+
+New feeds default to opt-in (`Enabled` false, and a per-platform `Include{Feed}` false unless the feed
+is a normal broad-audience product); `IncludeHwo` and `IncludeCpc` are false by default.
 
 ### Location — shared by every feed
 

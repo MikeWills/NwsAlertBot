@@ -326,6 +326,46 @@ public class SocialMediaOrchestrator
         }
     }
 
+    /// <summary>
+    /// Logs which feeds and platforms are on and what each platform accepts, plus a warning for
+    /// anything that can never work (typo'd MinSeverity, an enabled feed no platform includes).
+    /// Called once at startup so a misconfiguration shows up in the log instead of as silence.
+    /// </summary>
+    public void LogConfigurationSummary()
+    {
+        var platforms = new[]
+        {
+            new PlatformInfo("Facebook",  _facebook.IsEnabled,  _facebook.Filter),
+            new PlatformInfo("Instagram", _instagram.IsEnabled, _instagram.Filter),
+            new PlatformInfo("X",         _x.IsEnabled,         _x.Filter),
+            new PlatformInfo("Bluesky",   _bluesky.IsEnabled,   _bluesky.Filter),
+            new PlatformInfo("Mastodon",  _mastodon.IsEnabled,  _mastodon.Filter),
+            new PlatformInfo("Pushover",  _pushover.IsEnabled,  _pushover.Filter),
+            new PlatformInfo("Twilio",    _twilio.IsEnabled,    _twilio.Filter),
+            new PlatformInfo("Discord",   _discord.IsEnabled,   _discord.Filter),
+            new PlatformInfo("DiscordDm", _discordDm.IsEnabled, _discordDm.Filter),
+            new PlatformInfo("Telegram",  _telegram.IsEnabled,  _telegram.Filter),
+            new PlatformInfo("VoipMs",    _voipMs.IsEnabled,    _voipMs.Filter),
+        };
+        // Names match the per-platform Include* flag (IncludeSpcOutlooks, IncludeCpc, ...).
+        var feeds = new[]
+        {
+            new FeedInfo("SpcOutlooks",  _spc.IsEnabled,          f => f.IncludeSpcOutlooks),
+            new FeedInfo("SpcMcd",       _spcMcd.IsEnabled,       f => f.IncludeSpcMcd),
+            new FeedInfo("Hwo",          _hwo.IsEnabled,          f => f.IncludeHwo),
+            new FeedInfo("Ero",          _ero.IsEnabled,          f => f.IncludeEro),
+            new FeedInfo("Pwpf",         _pwpf.IsEnabled,         f => f.IncludePwpf),
+            new FeedInfo("Wssi",         _wssi.IsEnabled,         f => f.IncludeWssi),
+            new FeedInfo("WeatherStory", _weatherStory.IsEnabled, f => f.IncludeWeatherStory),
+            new FeedInfo("Cpc",          _cpc.IsEnabled,          f => f.IncludeCpc),
+        };
+
+        foreach (var line in ConfigReport.Summary(feeds, platforms))
+            _logger.LogInformation("Config: {Line}", line);
+        foreach (var warning in platforms.SelectMany(ConfigReport.PlatformWarnings).Concat(ConfigReport.FeedWarnings(feeds, platforms)))
+            _logger.LogWarning("Config: {Warning}", warning);
+    }
+
     private async Task PostToAllPlatformsAsync(NwsAlert alert)
     {
         var all = new (string Name, bool Enabled, IPlatformFilterSettings Filter, Func<Task<bool>> Action)[]

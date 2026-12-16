@@ -387,6 +387,10 @@ public class AlertPollingService : BackgroundService
             _polling.ActiveAlertWindowHours, geoFilter, _settings.FilterSeverity,
             string.IsNullOrWhiteSpace(_polling.ActiveAlertMinSeverity) ? "any" : _polling.ActiveAlertMinSeverity);
 
+        foreach (var warning in ConfigReport.GlobalWarnings(_settings, _polling))
+            _logger.LogWarning("Config: {Warning}", warning);
+        _orchestrator.LogConfigurationSummary();
+
         // Send one-time confirmation to any platform not yet verified
         await _confirmation.RunAsync(stoppingToken);
 

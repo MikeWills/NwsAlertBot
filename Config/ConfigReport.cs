@@ -1,0 +1,84 @@
+namespace NwsAlertBot.Config;
+
+/// <summary>A delivery platform as the config report sees it.</summary>
+public record PlatformInfo(string Name, bool Enabled, IPlatformFilterSettings Filter);
+
+/// <summary>A synthetic-alert feed and how to read "does this platform accept it" off a platform's filter.</summary>
+public record FeedInfo(string Name, bool Enabled, Func<IPlatformFilterSettings, bool> Included);
+
+/// <summary>
+/// Pure checks and summaries over the loaded configuration, so a typo or a stranded setting shows
+/// up in the startup log instead of as silence. Convention these checks assume: a blank filter
+/// list means "no restriction", and a non-blank list that matches nothing silently blocks everything.
+/// </summary>
+public static class ConfigReport
+{
+    /// <summary>The severities NWS and the synthetic feeds can produce.</summary>
+    public static readonly string[] Severities = { "Minor", "Moderate", "Severe", "Extreme", "Unknown" };
+
+    /// <summary>Entries of a comma-separated severity list that aren't a real severity (trimmed, original case).</summary>
+    public static List<string> UnknownSeverities(string? list)
+        => (list ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(s => !Severities.Contains(s, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+
+    public static List<string> GlobalWarnings(NwsSettings nws, PollingSettings polling)
+    {
+        var warnings = new List<string>();
+        AddSeverityWarning(warnings, "Nws.FilterSeverity", nws.FilterSeverity);
+        AddSeverityWarning(warnings, "Polling.ActiveAlertMinSeverity", polling.ActiveAlertMinSeverity);
+        return warnings;
+    }
+
+    public static List<string> PlatformWarnings(PlatformInfo platform)
+    {
+        var warnings = new List<string>();
+        if (platform.Enabled)
+            AddSeverityWarning(warnings, $"{platform.Name}.MinSeverity", platform.Filter.MinSeverity);
+        return warnings;
+    }
+
+    /// <summary>An enabled feed that no enabled platform accepts can never post anywhere.</summary>
+    public static List<string> FeedWarnings(IEnumerable<FeedInfo> feeds, IEnumerable<PlatformInfo> platforms)
+    {
+        var enabledPlatforms = platforms.Where(p => p.Enabled).ToList();
+        return feeds
+            .Where(f => f.Enabled && !enabledPlatforms.Any(p => f.Included(p.Filter)))
+            .Select(f => $"{f.Name} feed is enabled but no enabled platform has Include{f.Name}: true, so it will never post.")
+            .ToList();
+    }
+
+    public static List<string> Summary(IEnumerable<FeedInfo> feeds, IEnumerable<PlatformInfo> platforms)
+    {
+        var feedList = feeds.ToList();
+        var enabledPlatforms = platforms.Where(p => p.Enabled).ToList();
+
+        var lines = new List<string>
+        {
+            $"Feeds enabled: {JoinOrNone(feedList.Where(f => f.Enabled).Select(f => f.Name))}",
+            $"Platforms enabled: {JoinOrNone(enabledPlatforms.Select(p => p.Name))}",
+        };
+        foreach (var p in enabledPlatforms)
+        {
+            var accepts = JoinOrNone(feedList.Where(f => f.Enabled && f.Included(p.Filter)).Select(f => f.Name));
+            lines.Add($"{p.Name}: accepts {accepts} | MinSeverity={OrAny(p.Filter.MinSeverity)} | EventTypes={OrAny(p.Filter.EventTypes)}");
+        }
+        return lines;
+    }
+
+    private static void AddSeverityWarning(List<string> warnings, string setting, string? list)
+    {
+        var unknown = UnknownSeverities(list);
+        if (unknown.Count > 0)
+            warnings.Add($"{setting} has unknown value(s) {string.Join(", ", unknown.Select(u => $"\"{u}\""))} " +
+                         $"(valid: {string.Join(", ", Severities)}); they will never match.");
+    }
+
+    private static string JoinOrNone(IEnumerable<string> items)
+    {
+        var list = items.ToList();
+        return list.Count == 0 ? "none" : string.Join(", ", list);
+    }
+
+    private static string OrAny(string? value) => string.IsNullOrWhiteSpace(value) ? "any" : value.Trim();
+}
