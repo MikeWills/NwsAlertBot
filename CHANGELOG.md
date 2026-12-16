@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **CLAUDE.md map pitfall.** Common Pitfalls now states that IEM map images always run and need no account, and that `Map.Enabled`/`Map.AccessToken` gate only the Mapbox fallback (issue #27, fixed by PR #29), so the IEM paths are not gated again by mistake.
+
 - **Docs caught up with shipped feeds.** `docs/plans/wssi-monitoring.md` is now marked shipped (PR #37) and lists where the shipped feature differs from the plan. `docs/additional-features.md` "Already covered" table now lists PWPF, WSSI, Weather Story and CPC Day 8-14 Hazards as shipped, and its Weather Story research section is marked shipped. `CLAUDE.md`'s HTTP resilience note now names the `WeatherImageryFallback` client and why it has no resilience handler.
 
 - **Config reference now lists every platform credential field.** `docs/TECHNICAL.md` "Delivery platform settings" covers each platform's own fields (e.g. `Facebook.PageId`, `Bluesky.Handle`, `Mastodon.InstanceUrl`, X's four OAuth fields) with defaults, which were previously undocumented.
