@@ -71,7 +71,7 @@ for Windows, Linux, and macOS (both Intel and Apple Silicon) whenever you push a
 
 ### How it works
 
-- **Trigger:** push a tag matching `v*` (e.g. `v2026.09.0`). No manual dispatch — cutting a release
+- **Trigger:** push a tag matching `[0-9]*` (e.g. `2026.09.0`; legacy `v*` tags still trigger it). No manual dispatch — cutting a release
   is always tied to a version tag.
 - **Build:** all four platforms are cross-compiled from a single `ubuntu-latest` runner —
   `dotnet publish` fetches the target runtime pack via NuGet regardless of host OS, so no
@@ -90,11 +90,12 @@ for Windows, Linux, and macOS (both Intel and Apple Silicon) whenever you push a
   `-p:Version=YYYY.MM.PATCH`, so the running executable knows its own version — this is what
   [Auto-Update](docs/TECHNICAL.md#auto-update--full-reference) compares against GitHub Releases.
 
-### Version scheme: `vYYYY.MM.PATCH` (calendar versioning)
+### Version scheme: `YYYY.MM.PATCH` (calendar versioning)
 
-Tags are `v` + four-digit year + two-digit month + a per-month counter starting at `0`:
-`v2026.09.0` is the first release cut in September 2026, `v2026.09.1` the second, and the
-first October release resets to `v2026.10.0`. The month is when the release is *cut*, not when
+Tags are a four-digit year + two-digit month + a per-month counter starting at `0`, with **no `v`
+prefix**: `2026.09.0` is the first release cut in September 2026, `2026.09.1` the second, and the
+first October release resets to `2026.10.0`. Releases up to `v2026.12.2` were tagged with a `v`
+prefix and keep it; `UpdateCheckService` and `update.ps1` handle both. The month is when the release is *cut*, not when
 the work was done. Keep the leading zero on the month in the tag (`09`, not `9`) so tags sort
 correctly as plain strings in `git tag` / the GitHub UI.
 
@@ -110,12 +111,12 @@ tag compares as newer than all of them, so Auto-Update moves instances forward f
 ### Cutting a release
 
 ```bash
-git tag v2026.09.0
-git push origin v2026.09.0
+git tag 2026.09.0
+git push origin 2026.09.0
 ```
 
 Produces `NwsAlertBot-win-x64.zip`, `NwsAlertBot-linux-x64.tar.gz`, `NwsAlertBot-osx-x64.tar.gz`,
-and `NwsAlertBot-osx-arm64.tar.gz` attached to the `v2026.09.0` release, each also containing
+and `NwsAlertBot-osx-arm64.tar.gz` attached to the `2026.09.0` release, each also containing
 `scripts/update.ps1` (see [Auto-Update](docs/TECHNICAL.md#auto-update--full-reference)),
 `scripts/setup-service.ps1`, and `scripts/uninstall-service.ps1`.
 
