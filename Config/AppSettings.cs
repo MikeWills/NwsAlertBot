@@ -922,7 +922,8 @@ public class CpcSettings
 
     /// <summary>
     /// Comma-separated hazards to check, from: snow, wind, prcp (heavy precipitation), temp, heat
-    /// (excessive heat). Unknown values are ignored with a warning. Default "snow,wind".
+    /// (excessive heat). Blank means all five. Unknown values are ignored with a warning. Default
+    /// "snow,wind".
     /// </summary>
     public string Hazards { get; set; } = "snow,wind";
 
