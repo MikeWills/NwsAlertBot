@@ -23,7 +23,7 @@ history of changes, see [CHANGELOG.md](CHANGELOG.md).
 8. [Alert Filtering](#alert-filtering)
 9. [Complete NWS Event Type Reference](#complete-nws-event-type-reference)
 10. [Recommended Filter Configurations](#recommended-filter-configurations)
-11. [Additional Alert Feeds: SPC Outlooks, SPC MCDs, HWO, WPC ERO, WPC PWPF, WPC WSSI](#additional-alert-feeds-spc-outlooks-spc-mcds-hwo-wpc-ero-wpc-pwpf-wpc-wssi)
+11. [Additional Alert Feeds](#additional-alert-feeds)
 12. [API Credentials — Social Media](#api-credentials)
 13. [Push / SMS Notifications](#push--sms-notifications)
 14. [Startup Confirmation](#startup-confirmation)
@@ -57,7 +57,7 @@ The bot sends two kinds of alerts for the area you configure:
 
 You choose which of these you receive, and on which platform. See
 [Alert Filtering](#alert-filtering) for the official alerts and
-[Additional Alert Feeds](#additional-alert-feeds-spc-outlooks-spc-mcds-hwo-wpc-ero-wpc-pwpf-wpc-wssi)
+[Additional Alert Feeds](#additional-alert-feeds)
 for the outlooks.
 
 ---
@@ -184,6 +184,11 @@ Logs are retained for **30 days** and then automatically deleted. The file forma
 [2026-06-25 14:32:01 INF] NwsAlertBot.Services.AlertPollingService: Active storm mode engaged — polling every 60s for 4h.
 [2026-06-25 14:32:03 ERR] NwsAlertBot.Services.FacebookService: Facebook: Post failed. Status=400
 ```
+
+At startup the log also lists which feeds and platforms are on and what each platform accepts
+(lines starting `Config:`), and warns about settings that can't work, such as a misspelled
+`MinSeverity` or a feed that no platform is set to receive. If a feed isn't posting, check those
+lines first.
 
 ### Alert Deduplication
 The bot tracks posted alert IDs in `posted_alerts.txt` in the working directory. This file
@@ -614,9 +619,9 @@ Posts: Tornado Warnings, Flash Flood Emergencies, Storm Surge Warnings, Tsunami 
 
 ---
 
-## Additional Alert Feeds: SPC Outlooks, SPC MCDs, HWO, WPC ERO, WPC PWPF, WPC WSSI
+## Additional Alert Feeds
 
-Beyond regular NWS warnings/watches/advisories, the bot can monitor seven more NOAA products for
+Beyond regular NWS warnings/watches/advisories, the bot can monitor eight more NOAA products for
 your configured `Location.Zones`/`Counties`. Each is independently `Enabled`, self-throttled by
 its own `CheckIntervalSeconds`, and delivered through the same per-platform pipeline as everything
 else — gated by a per-platform `Include*` flag (see

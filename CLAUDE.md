@@ -97,6 +97,13 @@ re-file.
 
 Any new settings class in `Config/AppSettings.cs` must have a matching block in `appsettings.json` with sensible defaults, placeholder values clearly marked (e.g. `"YOUR_API_TOKEN"`), and `"Enabled": false`.
 
+### 2b. List settings follow one blank-value rule
+
+Filter lists (`MinSeverity`, `EventTypes`, `Filter*`) treat blank as "no restriction"; selector lists
+(`Cpc.Hazards`) treat blank as "everything available". Anything new must follow this, and any
+severity-valued setting must be checked in `ConfigReport`. See docs/TECHNICAL.md "Blank values and
+startup checks".
+
 ### 3. No Twilio SDK — use REST directly
 
 Twilio uses the REST API with Basic auth. Do **not** add the `Twilio` NuGet package — reconsidered under Rule #4 and confirmed still correct on its own terms, independent of the Newtonsoft question: the official SDK (`Twilio` on NuGet, v7.14.9) also pulls in `Microsoft.IdentityModel.Tokens` and `System.IdentityModel.Tokens.Jwt` for API-key/JWT auth flows this app doesn't use (it authenticates with Basic auth only). That's a real dependency footprint for zero functional gain over the existing ~50-line REST call.
