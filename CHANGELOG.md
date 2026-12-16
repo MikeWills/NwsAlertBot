@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Release tags no longer use a `v` prefix.** New releases are tagged `YYYY.MM.PATCH` (e.g. `2026.12.3`), matching the global convention. `release.yml` now triggers on `[0-9]*` as well as legacy `v*`; the last `v` tag is `v2026.12.2`. Auto-Update already handled both forms.
+
 - **Added CPC Day 8-14 Hazards Outlook feed.** New `Cpc` block (`Enabled`, `CheckIntervalSeconds`,
   `Hazards`, `PostWhenDropped`) and per-platform `IncludeCpc` flag (default `false` everywhere —
   opt-in) post an early heads-up when your area is inside a CPC heavy snow / high wind / heavy
