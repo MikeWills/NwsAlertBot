@@ -1,8 +1,20 @@
 # Add WPC Winter Storm Severity Index (WSSI) Monitoring
 
-> **Status: proposed, not yet implemented.** This is a design doc for review — see CLAUDE.md's
-> "Non-Negotiable Rules" for what a real implementation must also update (README.md,
-> docs/TECHNICAL.md, appsettings.json, CHANGELOG.md) once this is approved.
+> **Status: shipped in PR #37 (commit `cf6422f`).** This file is kept as the original design
+> record. [docs/TECHNICAL.md "WPC Winter Storm Severity Index (WSSI) — How It Works"](../TECHNICAL.md#wpc-winter-storm-severity-index-wssi--how-it-works)
+> describes what actually shipped and is authoritative. The shipped feature differs from this plan
+> in these ways:
+>
+> - **All five components, not Overall only.** It queries Overall, Snow Amount, Snow Load, Ice
+>   Accumulation and Blowing Snow for Days 1-3 (15 requests per check, one multipoint spatial query
+>   each) and posts one combined message listing each component at or above `Wssi.MinImpact`.
+> - **New `Wssi.MinImpact` setting** (default `"Minor"`) sets the lowest impact tier that posts.
+> - **Winter Weather Area maps to `Minor`, not `Unknown`.**
+> - **Map image uses WPC's per-office graphic** (`WSSI_OVERALL_{WFO}.png`), with the Mapbox
+>   fallback only if that download fails. The details link carries `?id={WFO}`.
+> - **`CheckIntervalSeconds` defaults to `1800`, not `7200`.**
+> - **Dedup ID is `WPC-WSSI-{issueUtcDate}-{highestImpact}`**, so a storm posts once per day and
+>   again only when its highest impact changes, instead of once per 2-hour reissue.
 
 ## Context
 

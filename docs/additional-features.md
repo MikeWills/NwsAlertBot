@@ -21,7 +21,10 @@
 | SPC Mesoscale Discussion (MCD) | `SpcMcdService` |
 | Hazardous Weather Outlook (HWO) | `HwoService` |
 | WPC Excessive Rainfall Outlook (ERO) | `WpcEroService` |
-| WPC Winter Storm Severity Index (WSSI) | proposed, see `docs/plans/wssi-monitoring.md` |
+| WPC Winter Weather Outlook (PWPF) | `WpcPwpfService` |
+| WPC Winter Storm Severity Index (WSSI) | `WpcWssiService` |
+| Local WFO Weather Story | `WeatherStoryService` (see the research notes below) |
+| CPC Day 8-14 Hazards Outlook | `CpcHazardsService` |
 
 ---
 
@@ -66,6 +69,10 @@ deployment's region and audience appetite — same zero-code lever, just add the
   returning null when a section isn't found.
 
 ### Local WFO "Weather Story"
+> **Shipped** as `WeatherStoryService` (PR #41). The research below is kept for context; see
+> [docs/TECHNICAL.md "Weather Story — How It Works"](TECHNICAL.md#weather-story--how-it-works)
+> for how it actually works.
+
 - **Agency**: NWS (local WFO — same office-hosted page family as Key Messages above). Example:
   `https://www.weather.gov/mpx/weatherstory`.
 - **Data**: **No JSON/GeoJSON API at all** — confirmed this is a plain HTML page with a fixed

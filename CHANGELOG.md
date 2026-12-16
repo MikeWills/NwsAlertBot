@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Docs caught up with shipped feeds.** `docs/plans/wssi-monitoring.md` is now marked shipped (PR #37) and lists where the shipped feature differs from the plan. `docs/additional-features.md` "Already covered" table now lists PWPF, WSSI, Weather Story and CPC Day 8-14 Hazards as shipped, and its Weather Story research section is marked shipped. `CLAUDE.md`'s HTTP resilience note now names the `WeatherImageryFallback` client and why it has no resilience handler.
+
 - **Config reference now lists every platform credential field.** `docs/TECHNICAL.md` "Delivery platform settings" covers each platform's own fields (e.g. `Facebook.PageId`, `Bluesky.Handle`, `Mastodon.InstanceUrl`, X's four OAuth fields) with defaults, which were previously undocumented.
 
 - **Startup config summary and warnings.** On startup the bot now logs a `Config:` line per enabled platform (which feeds it accepts, its `MinSeverity`/`EventTypes`) and warns about settings that can never work: an unknown severity in `Nws.FilterSeverity`, `Polling.ActiveAlertMinSeverity` or a platform's `MinSeverity`, and an enabled feed that no enabled platform includes (e.g. `Cpc.Enabled` with every `IncludeCpc` false). The blank-list convention is now written down in `docs/TECHNICAL.md` "Blank values and startup checks". `appsettings.json` header comments updated for all eight feeds. README's "Additional Alert Feeds" heading now covers all eight feeds (anchor is `#additional-alert-feeds`) and points to the `Config:` startup lines.
