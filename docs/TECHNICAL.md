@@ -750,11 +750,15 @@ for personal use rather than broad social media distribution.
   (`/products/types/HWO/locations/{wfo}`), the same family of endpoints used for SPC MCDs.
   The bot fetches the most recent issuance per WFO each check cycle.
 - **Text cleanup** — the raw teletype product text is stripped of the WMO/AFOS header codes,
-  the UGC zone/county code list block, and the trailing `$$` terminator, then mid-sentence line
+  the UGC zone/county code list and the trailing `$$` terminator, then mid-sentence line
   wraps within each paragraph are collapsed into single lines while section breaks (e.g.
   `.DAY ONE...`) are preserved. The full cleaned text is posted — there is no separate
   "instruction" field to summarize, so nothing is dropped for length except by each platform's
   own character limit.
+- **County names** — the UGC block's county names (`Mille Lacs-Kanabec-…`) are kept as a single
+  `Counties: Mille Lacs, Kanabec, …` line after the title block (`HwoService.ExtractCountyNames`); the
+  codes and the repeated timestamp are dropped. It lists every county the product covers, not just
+  your `Location` ones. A block with codes only adds no line.
 - **Deduplication** uses the same `posted_alerts.txt` as everything else, keyed on the NWS
   product's UUID (`HWO-{wfo}-{uuid}`), so each new issuance posts exactly once.
 - **All-clear suppression** — `HwoSettings.SkipIfNoHazards` (default `true`) checks the raw

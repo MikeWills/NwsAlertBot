@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Fix: HWO posts keep their county names.** `HwoService.CleanHwoText` discarded the whole UGC block, which also held the county names, so HWO posts only said "portions of central Minnesota…". The names now appear as a `Counties:` line after the title block; codes and the repeated timestamp are still dropped. See docs/TECHNICAL.md "HWO" county names.
+
 - **Docs: Windows-Service self-update verified once.** On 2026-12-21 a real Windows Service updated itself from 2026.12.5 to 2026.12.6 with one clean stop/start and no recovery-action restart. `docs/TECHNICAL.md` "Known Limitations", `CLAUDE.md` and `docs/plans/auto-update-remaining-limitations.md` now say verified once, not repeated, instead of "never exercised", and the plan doc records how to repeat the test.
 
 - **Fix: WSSI never posted because WPC changed its time-string format.** The WSSI MapServer now returns `issue_time`, `start_time` and `end_time` as `"10Z 2026/12/21"`; the parsers only understood the original `"2026-11-22 0114Z"` / `"00Z 11/22/26"` shapes, so `issue_time` parsed to null and every check ended in `Wssi: Impact found but issue_time was unparseable; skipping.` `ParseIssueTime`/`ParseWssiTime` now accept both formats. See docs/TECHNICAL.md "WSSI" time formats.
