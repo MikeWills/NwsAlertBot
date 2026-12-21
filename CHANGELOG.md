@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Fix: WSSI never posted because WPC changed its time-string format.** The WSSI MapServer now returns `issue_time`, `start_time` and `end_time` as `"10Z 2026/12/21"`; the parsers only understood the original `"2026-11-22 0114Z"` / `"00Z 11/22/26"` shapes, so `issue_time` parsed to null and every check ended in `Wssi: Impact found but issue_time was unparseable; skipping.` `ParseIssueTime`/`ParseWssiTime` now accept both formats. See docs/TECHNICAL.md "WSSI" time formats.
+
 - **CLAUDE.md map pitfall.** Common Pitfalls now states that IEM map images always run and need no account, and that `Map.Enabled`/`Map.AccessToken` gate only the Mapbox fallback (issue #27, fixed by PR #29), so the IEM paths are not gated again by mistake.
 
 - **Docs caught up with shipped feeds.** `docs/plans/wssi-monitoring.md` is now marked shipped (PR #37) and lists where the shipped feature differs from the plan. `docs/additional-features.md` "Already covered" table now lists PWPF, WSSI, Weather Story and CPC Day 8-14 Hazards as shipped, and its Weather Story research section is marked shipped. `CLAUDE.md`'s HTTP resilience note now names the `WeatherImageryFallback` client and why it has no resilience handler.

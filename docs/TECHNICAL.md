@@ -942,8 +942,12 @@ Extreme.
 - **One combined post** listing each component at or above `Wssi.MinImpact`, highest first
   (e.g. `Snow Amount: Major Impacts` / `Overall: Moderate Impacts`). Headline uses the single
   highest impact. `Expires` is the latest `end_time` among qualifying polygons.
-- **Time formats** — `issue_time` is `"2026-11-22 0114Z"`, `start_time`/`end_time` are
-  `"00Z 11/22/26"`. Both UTC strings, not ArcGIS date fields.
+- **Time formats** — UTC strings, not ArcGIS date fields, and WPC has changed their shape without
+  notice. Originally `issue_time` was `"2026-11-22 0114Z"` and `start_time`/`end_time` were
+  `"00Z 11/22/26"`; by 2026-12-21 all three were `"10Z 2026/12/21"`. `ParseIssueTime` and
+  `ParseWssiTime` accept both. If a future change matches neither, `issue_time` parses to null,
+  no alert is built, and the only symptom is the warning `Wssi: Impact found but issue_time was
+  unparseable; skipping.` on every check, so grep for that first when WSSI stops posting.
 - **Dedup ID** — `WPC-WSSI-{issueUtcDate}-{highestImpact}`, deliberately *not* the full
   `issue_time`: WSSI re-issues every 2 hours, so keying on it would repost the same storm about 12
   times a day. The result posts once per day and again only when the highest impact level changes.
