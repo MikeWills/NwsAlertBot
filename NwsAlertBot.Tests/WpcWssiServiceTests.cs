@@ -57,6 +57,28 @@ public class WpcWssiServiceTests
     public void ParseWssiTime_ParsesWpcFormatAsUtc()
         => Assert.Equal(new DateTimeOffset(2026, 11, 25, 0, 0, 0, TimeSpan.Zero), ParseWssiTime("00Z 11/25/26"));
 
+    // WPC changed the MapServer time strings (seen 2026-12-21): all three fields are now
+    // "HHZ yyyy/MM/dd". The parsers must accept both this and the original formats.
+    [Fact]
+    public void ParseIssueTime_ParsesCurrentFeedFormatAsUtc()
+        => Assert.Equal(new DateTimeOffset(2026, 12, 21, 10, 0, 0, TimeSpan.Zero), ParseIssueTime("10Z 2026/12/21"));
+
+    [Fact]
+    public void ParseWssiTime_ParsesCurrentFeedFormatAsUtc()
+        => Assert.Equal(new DateTimeOffset(2026, 12, 23, 6, 0, 0, TimeSpan.Zero), ParseWssiTime("06Z 2026/12/23"));
+
+    [Fact]
+    public void BuildAlert_CurrentFeedTimeFormat_BuildsAlert()
+    {
+        var hits = new[] { new WssiHit("Overall", "MINOR", "10Z 2026/12/21", "06Z 2026/12/23", "06Z 2026/12/24") };
+
+        var alert = BuildAlert(hits, GetImpactRank("Minor"), "MPX", TimeZoneInfo.Utc);
+
+        Assert.NotNull(alert);
+        Assert.Equal("WPC-WSSI-20261221-MINOR", alert!.Id);
+        Assert.Equal(new DateTimeOffset(2026, 12, 24, 6, 0, 0, TimeSpan.Zero), alert.Expires);
+    }
+
     [Fact]
     public void BuildAlert_NoQualifyingHits_ReturnsNull()
     {

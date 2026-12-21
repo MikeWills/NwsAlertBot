@@ -265,13 +265,19 @@ public class WpcWssiService
         _                     => impact,
     };
 
-    // issue_time, e.g. "2026-11-22 0114Z" (UTC).
-    internal static DateTimeOffset? ParseIssueTime(string? s) =>
-        !string.IsNullOrWhiteSpace(s) && DateTimeOffset.TryParseExact(s.Trim(), "yyyy-MM-dd HHmm'Z'", CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var dt) ? dt : null;
+    // WPC has served two time-string shapes from the MapServer, all UTC. Both are accepted, since the
+    // service changed from one to the other without notice (a parser that accepts only one silently
+    // stops WSSI from ever posting -- see docs/TECHNICAL.md "WSSI").
+    //   original: issue_time "2026-11-22 0114Z",  start_time/end_time "00Z 11/22/26"
+    //   current:  all three   "10Z 2026/12/21"   (seen 2026-12-21)
+    private static readonly string[] IssueTimeFormats = { "yyyy-MM-dd HHmm'Z'", "HH'Z' yyyy/MM/dd" };
+    private static readonly string[] StartEndTimeFormats = { "HH'Z' MM/dd/yy", "HH'Z' yyyy/MM/dd" };
 
-    // start_time/end_time, e.g. "00Z 11/22/26" (UTC).
-    internal static DateTimeOffset? ParseWssiTime(string? s) =>
-        !string.IsNullOrWhiteSpace(s) && DateTimeOffset.TryParseExact(s.Trim(), "HH'Z' MM/dd/yy", CultureInfo.InvariantCulture,
+    internal static DateTimeOffset? ParseIssueTime(string? s) => ParseUtc(s, IssueTimeFormats);
+
+    internal static DateTimeOffset? ParseWssiTime(string? s) => ParseUtc(s, StartEndTimeFormats);
+
+    private static DateTimeOffset? ParseUtc(string? s, string[] formats) =>
+        !string.IsNullOrWhiteSpace(s) && DateTimeOffset.TryParseExact(s.Trim(), formats, CultureInfo.InvariantCulture,
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var dt) ? dt : null;
 }
