@@ -1,14 +1,34 @@
 # Auto-Update: Remaining Known Limitations
 
-> **Status: item 1 still open, item 2 implemented (see below).** Of the original 7-item
+> **Status: item 1 verified once on 2026-12-21 (not repeated), item 2 implemented (see below).** Of the original 7-item
 > "Known Limitations" list (docs/TECHNICAL.md, under Auto-Update), five were previously fixed outright
 > (startup version logging, `setup-service.ps1`'s `appsettings.json` pre-check, the
 > dev-build/`0.0.0` guard, opt-in passwordless-sudo, and automatic rollback via
 > `update.ps1`'s `Start-BotService`/`Test-BotIsRunning` health check). Item 2 (checksum
-> verification) is now also fixed — see below. Item 1 remains open because it needs live
-> infrastructure this session doesn't have.
+> verification) is now also fixed — see below. Item 1 was exercised live against a real Windows
+> Service on 2026-12-21 and passed; it has not been repeated.
 
-## 1. Windows-Service self-stop-during-update race (needs live verification, not code)
+## 1. Windows-Service self-stop-during-update race (verified once, 2026-12-21)
+
+**Result of the live run**: a Windows Service (`nwsalertbot-test`, created by
+`setup-service.ps1`, running as LocalSystem on Windows 11) with `Update.AutoApply: true` was
+installed at 2026.12.5 and updated itself to 2026.12.6. From the bot's own log and a
+service-state monitor: started 07:35:39, found the newer release 07:35:40, launched `update.ps1`
+07:35:41, service Stopped 07:35:42, exe swapped and service Running again on 2026.12.6.0 at
+07:35:52. The recovery action (restart after 60s) did not fire, the service stayed Running past
+the 60s mark, and exactly one `NwsAlertBot.exe` was running afterward. All platforms were
+disabled in that install, so nothing posted anywhere.
+
+**Limits of that evidence**: it is one run. The System event log showed only the install event
+(7045), not the usual start/stop entries, so the proof rests on the monitor and the app log. The
+monitor ran unelevated and could not read the service process's PID, so "no overlap" is inferred
+from the stop-before-swap timeline plus the single process afterward. Repeat it a few times
+before treating the race as closed, ideally from an elevated monitor.
+
+**Repeating it is quick**: `UpdateCheckService` checks on its first poll after startup (its
+last-checked time starts at `MinValue`), so you do not have to wait `CheckIntervalHours`. Install
+a release older than the latest, set `AutoApply: true`, start the service, and the update happens
+within seconds. Disable every platform in the test install so it cannot post.
 
 **The open question**: when `UpdateCheckService` calls `_appLifetime.StopApplication()` while
 running under `.UseWindowsService()`, does the Windows Service Control Manager (SCM) receive a
