@@ -258,16 +258,18 @@ weakest points matter most, since nobody's watching. Worth understanding before 
   `systemctl restart <ServiceName>`, validated with `visudo -c` before being installed) — off by
   default, since modifying sudoers is a real security-relevant change that shouldn't happen as a
   silent side effect of installing a service.
-- **The Windows-Service self-stop-during-update path hasn't been verified against a real
-  service.** `AutoApply` calls `StopApplication()` so `update.ps1` can swap the binary, while
+- **The Windows-Service self-stop-during-update path has been verified once, not repeatedly.**
+  `AutoApply` calls `StopApplication()` so `update.ps1` can swap the binary, while
   `setup-service.ps1` separately configures Windows failure-recovery to auto-restart the service
-  if it crashes. In theory a clean, self-initiated stop reports `SERVICE_STOPPED` to the SCM and
-  doesn't trigger recovery — but this hasn't been exercised against a live Windows Service, so
-  there's a theoretical race if that assumption is wrong (recovery restarting the old exe while
-  `update.ps1` is mid-copy).
+  if it crashes. A clean, self-initiated stop should report `SERVICE_STOPPED` to the SCM and not
+  trigger recovery. On 2026-12-21 a real Windows Service (installed with `setup-service.ps1`,
+  LocalSystem) updated itself from 2026.12.5 to 2026.12.6 in about 12 seconds: one clean
+  stop/start, the recovery action did not fire, and only one process was running afterward. That
+  is a single run, so a race on a slower machine or a different timing is not ruled out. The
+  failure it would cause is recovery restarting the old exe while `update.ps1` is mid-copy.
 
-See `docs/plans/auto-update-remaining-limitations.md` for a concrete write-up of the
-Windows-Service race above, including how to actually verify it live.
+See `docs/plans/auto-update-remaining-limitations.md` for the write-up of the Windows-Service
+race, the 2026-12-21 result, and how to repeat the test.
 
 If you want the peace of mind this feature is meant to provide, start with `AutoApply: false` and
 run `update.ps1` by hand for a while, or watch the logs closely the first few times you enable it.
