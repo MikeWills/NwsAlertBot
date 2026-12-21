@@ -234,11 +234,11 @@ public class HwoService
 
     /// <summary>
     /// Strips raw teletype formatting from an HWO product's text: the leading WMO/AFOS header
-    /// codes, the UGC zone/county code list block, and the trailing "$$" terminator, then
+    /// codes, the UGC zone/county code list block (keeping its county names as a "Counties:" line), and the trailing "$$" terminator, then
     /// collapses mid-sentence line wraps within each remaining paragraph into single lines
     /// while preserving paragraph/section breaks.
     /// </summary>
-    private static string CleanHwoText(string raw)
+    internal static string CleanHwoText(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return "";
 
@@ -254,13 +254,39 @@ public class HwoService
 
             if (para is "$$" or "&&") continue;                    // product terminator / segment marker
             if (HeaderCodeLineRegex.IsMatch(firstLine)) continue;   // raw WMO/AFOS header codes
-            if (UgcLineRegex.IsMatch(firstLine)) continue;          // UGC zone/county code list
+            if (UgcLineRegex.IsMatch(firstLine))                    // UGC code list + county names
+            {
+                var counties = ExtractCountyNames(para);
+                if (counties.Count > 0) kept.Add("Counties: " + string.Join(", ", counties));
+                continue;
+            }
 
             bool isTitleBlock = firstLine.Equals("Hazardous Weather Outlook", StringComparison.OrdinalIgnoreCase);
             kept.Add(isTitleBlock ? para : CollapseLineWraps(para));
         }
 
         return string.Join("\n\n", kept);
+    }
+
+    // Pure-code continuation lines of a UGC block, e.g. "047>070-222230-".
+    private static readonly Regex UgcContinuationRegex = new(@"^[\d>\-]+$", RegexOptions.Compiled);
+    // The repeated issuance timestamp that closes the UGC block, e.g. "427 PM CST Mon Dec 21 2026".
+    private static readonly Regex UgcTimestampRegex = new(@"^\d{3,4}\s+[AP]M\s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Pulls the hyphen-delimited county/zone names out of a UGC block (the lines between the
+    /// code lines and the repeated timestamp). Returns empty if the block carries codes only.
+    /// </summary>
+    private static List<string> ExtractCountyNames(string ugcParagraph)
+    {
+        var nameText = string.Concat(ugcParagraph.Split('\n')
+            .Select(l => l.Trim())
+            .Where(l => l.Length > 0
+                        && !UgcLineRegex.IsMatch(l)
+                        && !UgcContinuationRegex.IsMatch(l)
+                        && !UgcTimestampRegex.IsMatch(l)));
+
+        return nameText.Split('-', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
     }
 
     private static string CollapseLineWraps(string paragraph) =>
