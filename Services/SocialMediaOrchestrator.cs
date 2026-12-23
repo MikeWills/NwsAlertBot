@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.Logging;
 using NwsAlertBot.Config;
 using NwsAlertBot.Models;
@@ -35,6 +36,10 @@ public class SocialMediaOrchestrator
     private readonly TelegramService _telegram;
     private readonly VoipMsService _voipMs;
     private readonly ILogger<SocialMediaOrchestrator> _logger;
+
+    // MCDs waiting for SPC to publish their graphic, keyed by alert ID. In-memory only: a held MCD
+    // isn't marked posted, so after a restart SpcMcdService simply finds it again.
+    private readonly Dictionary<string, (NwsAlert Alert, DateTimeOffset FirstSeen)> _heldMcds = new();
 
     public SocialMediaOrchestrator(
         PollingSettings polling,
@@ -195,8 +200,11 @@ public class SocialMediaOrchestrator
     }
 
     /// <summary>
-    /// Returns the number of new MCDs posted (each counts as one storm-triggering event
+    /// Returns the number of new MCDs found (each counts as one storm-triggering event
     /// for expedited polling, since MCDs indicate active or developing severe weather).
+    /// An MCD whose SPC graphic isn't published yet is held and retried on later polls (see
+    /// <see cref="SpcMcdService.ShouldWaitForImage"/>); it counts when first found, not when
+    /// posted, so that the fast poll interval is what drives those retries.
     /// </summary>
     private async Task<int> CheckSpcMcdsAsync(CancellationToken ct)
     {
@@ -205,15 +213,31 @@ public class SocialMediaOrchestrator
 
         foreach (var alert in mcdAlerts)
         {
-            if (ct.IsCancellationRequested) break;
             if (_tracker.HasBeenPosted(alert.Id)) continue;
+            if (!_heldMcds.TryAdd(alert.Id, (alert, DateTimeOffset.UtcNow))) continue;
 
             _logger.LogInformation("New SPC MCD: {Event} — {AreaDesc}", alert.Event, alert.AreaDesc);
+            count++;
+        }
 
-            await DownloadMapImageAsync(alert);
+        foreach (var (alert, firstSeen) in _heldMcds.Values.ToList())
+        {
+            if (ct.IsCancellationRequested) break;
+
+            var (downloaded, status) = await TryDownloadAsync("WeatherImageryPrimary", alert.MapImageUrl!, alert, ct);
+            if (!downloaded)
+            {
+                if (SpcMcdService.ShouldWaitForImage(status, firstSeen, DateTimeOffset.UtcNow, alert.Expires))
+                {
+                    _logger.LogInformation("SpcMcd: Graphic for {Id} not published yet; retrying next poll.", alert.Id);
+                    continue;
+                }
+                await DownloadFallbackMapAsync(alert, ct);
+            }
+
             await PostToAllPlatformsAsync(alert);
             _tracker.MarkPosted(alert.Id);
-            count++;
+            _heldMcds.Remove(alert.Id);
         }
 
         return count;
@@ -425,7 +449,7 @@ public class SocialMediaOrchestrator
         // If a primary URL is set, try it first ("WeatherImageryPrimary" retries transient
         // failures — IEM may take a few seconds to index a new event).
         if (!string.IsNullOrEmpty(alert.MapImageUrl) &&
-            await TryDownloadAsync("WeatherImageryPrimary", alert.MapImageUrl, alert, ct))
+            (await TryDownloadAsync("WeatherImageryPrimary", alert.MapImageUrl, alert, ct)).Success)
             return;
 
         // A Weather Story graphic is the story itself — a generic Mapbox map under a forecaster's
@@ -436,30 +460,36 @@ public class SocialMediaOrchestrator
             return;
         }
 
+        await DownloadFallbackMapAsync(alert, ct);
+    }
+
+    private async Task DownloadFallbackMapAsync(NwsAlert alert, CancellationToken ct)
+    {
         // Fall back to Mapbox when the primary URL is absent or its download fails. No retry here
         // ("WeatherImageryFallback") — this is already the last resort.
         var mapboxUrl = await _map.GetMapboxFallbackUrlAsync(alert);
         if (mapboxUrl != null)
         {
             _logger.LogInformation("Map: Primary image unavailable; trying Mapbox fallback for {Event}.", alert.Event);
-            if (await TryDownloadAsync("WeatherImageryFallback", mapboxUrl, alert, ct))
+            if ((await TryDownloadAsync("WeatherImageryFallback", mapboxUrl, alert, ct)).Success)
                 return;
         }
 
         _logger.LogWarning("Map: Image unavailable for {Event}; platforms will post without image.", alert.Event);
     }
 
-    private async Task<bool> TryDownloadAsync(string clientName, string url, NwsAlert alert, CancellationToken ct)
+    /// <summary>Status is the HTTP error code, or null when there was none (success, timeout, connection failure).</summary>
+    private async Task<(bool Success, HttpStatusCode? Status)> TryDownloadAsync(string clientName, string url, NwsAlert alert, CancellationToken ct)
     {
         try
         {
             alert.MapImageBytes = await _httpClientFactory.CreateClient(clientName).GetByteArrayAsync(url, ct);
-            return true;
+            return (true, null);
         }
         catch (Exception ex)
         {
             _logger.LogWarning("Map: Download failed for {Event} — {Error}.", alert.Event, ex.Message);
-            return false;
+            return (false, (ex as HttpRequestException)?.StatusCode);
         }
     }
 

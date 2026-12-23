@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Fix: MCD posts no longer get a bare map.** SPC can publish a Mesoscale Discussion's text before its graphic; the bot got a 404, gave up, and posted a Mapbox map with no outline (seen with MCD #2583 on 2026-12-23). The bot now retries a 404 on each poll for up to 5 minutes before falling back, and the fallback map draws the MCD polygon. See docs/TECHNICAL.md "SPC Mesoscale Discussion Monitoring".
+
 - **Fix: HWO posts keep their county names.** `HwoService.CleanHwoText` discarded the whole UGC block, which also held the county names, so HWO posts only said "portions of central Minnesota…". The names now appear as a `Counties:` line after the title block; codes and the repeated timestamp are still dropped. See docs/TECHNICAL.md "HWO" county names.
 
 - **Docs: Windows-Service self-update verified once.** On 2026-12-21 a real Windows Service updated itself from 2026.12.5 to 2026.12.6 with one clean stop/start and no recovery-action restart. `docs/TECHNICAL.md` "Known Limitations", `CLAUDE.md` and `docs/plans/auto-update-remaining-limitations.md` now say verified once, not repeated, instead of "never exercised", and the plan doc records how to repeat the test.

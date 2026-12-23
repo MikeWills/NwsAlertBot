@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
+using NetTopologySuite.Geometries;
 using NwsAlertBot.Config;
 using NwsAlertBot.Models;
 
@@ -152,7 +154,7 @@ public class SpcMcdService
             _logger.LogInformation("SpcMcd: MCD #{Num} covers monitored area (expires {Expire:HH:mm}Z).",
                 mcdNum.Value, expireUtc.Value);
 
-            return BuildAlert(text, mcdNum.Value, issueUtc.Value, expireUtc.Value);
+            return BuildAlert(text, mcdNum.Value, issueUtc.Value, expireUtc.Value, polygon, _timeZone);
         }
         catch (Exception ex)
         {
@@ -349,7 +351,40 @@ public class SpcMcdService
         return inside;
     }
 
-    private NwsAlert BuildAlert(string text, int mcdNum, DateTimeOffset issueUtc, DateTimeOffset expireUtc)
+    /// <summary>
+    /// How long a new MCD is held while SPC's graphic returns 404. SPC can publish the text
+    /// before the image, and the HTTP resilience handler doesn't retry a 404.
+    /// </summary>
+    internal static readonly TimeSpan ImageWaitLimit = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// True if posting should wait for a later poll because SPC's graphic isn't published yet.
+    /// Only a 404 waits; other failures (null = no HTTP response) go straight to the fallback map.
+    /// </summary>
+    internal static bool ShouldWaitForImage(
+        HttpStatusCode? status, DateTimeOffset firstSeen, DateTimeOffset now, DateTimeOffset? expires) =>
+        status == HttpStatusCode.NotFound
+        && now - firstSeen < ImageWaitLimit
+        && (expires == null || now < expires.Value);
+
+    /// <summary>GeoJSON Polygon for the MCD outline (ring closed if needed), or null if it can't be built.</summary>
+    internal static string? ToGeoJson(List<(double Lat, double Lon)> polygon)
+    {
+        try
+        {
+            var coords = polygon.Select(p => new Coordinate(p.Lon, p.Lat)).ToList();
+            if (!coords[0].Equals2D(coords[^1])) coords.Add(coords[0].Copy());
+            return PolygonGeometry.ToGeoJson(new GeometryFactory().CreatePolygon(coords.ToArray()));
+        }
+        catch
+        {
+            return null;  // the map is optional; never lose the post over it
+        }
+    }
+
+    internal static NwsAlert BuildAlert(
+        string text, int mcdNum, DateTimeOffset issueUtc, DateTimeOffset expireUtc,
+        List<(double Lat, double Lon)> polygon, TimeZoneInfo timeZone)
     {
         var areasMatch      = AreasAffectedRegex.Match(text);
         var concerningMatch = ConcerningRegex.Match(text);
@@ -385,9 +420,11 @@ public class SpcMcdService
             Sent            = issueUtc,
             Expires         = expireUtc,
             MapImageUrl     = $"https://www.spc.noaa.gov/products/md/{issueUtc.Year}/mcd{mcdNum:D4}.png",
+            // Drawn by MapService's Mapbox fallback when SPC's own graphic is unavailable.
+            GeometryJson    = ToGeoJson(polygon),
             DetailsUrl      = detailsUrl,
             IsSpcMcd        = true,
-            DisplayTimeZone = _timeZone,
+            DisplayTimeZone = timeZone,
         };
     }
 
