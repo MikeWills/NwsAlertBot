@@ -37,6 +37,10 @@ public class SpcOutlookService
     // Day -> the outlook last seen with a missing hazard layer, and how many checks it has been missing for.
     private readonly Dictionary<int, (string Id, int Checks)> _incomplete = new();
 
+    private const string StateFile = "spc_outlook_state.json";
+    private SpcOutlookHistory? _history;
+    private bool _historyChanged;
+
     internal record MonitoredLocation(string Code, double Lat, double Lon, string? Wfo, string? State);
 
     /// <summary>
@@ -90,6 +94,9 @@ public class SpcOutlookService
 
     public bool IsEnabled => _settings.Enabled;
 
+    /// <summary>Settings that can't work, for the startup log. Empty while the feed is off.</summary>
+    public List<string> ConfigWarnings => IsEnabled ? ConfigReport.SpcWarnings(_settings) : new();
+
     /// <summary>
     /// Returns synthetic alerts for every monitored location currently in a non-"None"
     /// categorical outlook on Day 1 or Day 2. Returns an empty list (no HTTP calls) if
@@ -109,6 +116,8 @@ public class SpcOutlookService
             _logger.LogWarning("Spc: No monitored locations resolved from Location.Zones/Location.Counties. Skipping outlook check.");
             return new();
         }
+
+        _history ??= new SpcOutlookHistory(StateFile, string.Join(",", locations.Select(l => l.Code).Order(StringComparer.Ordinal)));
 
         var results = new List<NwsAlert>();
         foreach (var day in new[] { 1, 2 })
@@ -168,22 +177,46 @@ public class SpcOutlookService
             if (catDoc == null) return null;
 
             var risk = Evaluate(day, catDoc, tornDoc, windDoc, hailDoc, locations);
-            if (risk?.Label == null) return null;
+            if (risk == null) return null;
             if (risk.Id == null)
             {
                 _logger.LogWarning("Spc: Skipping Day {Day} outlook — both ISSUE_ISO and EXPIRE_ISO are absent.", day);
                 return null;
             }
 
-            if (ShouldRetryIncomplete(risk)) return null;
+            if (!_history!.IsNew(risk) || ShouldRetryIncomplete(risk)) return null;
 
-            return BuildAlert(risk, _timeZone);
+            var decision = _history.Decide(risk, _settings);
+            if (decision.Next != null)
+            {
+                _history.Remember(decision.Next);
+                _historyChanged = true;
+            }
+
+            if (decision.Action == SpcOutlookHistory.Action.None && risk.Label != null)
+                _logger.LogInformation("Spc: Day {Day} outlook ({Label}) not posted: unchanged or below Spc.MinRisk.", day, risk.Label);
+
+            return decision.Action switch
+            {
+                SpcOutlookHistory.Action.Post    => BuildAlert(risk, _timeZone, decision.Previous?.Risk),
+                SpcOutlookHistory.Action.Dropped => BuildDroppedAlert(risk, decision.Previous!.Risk, _timeZone),
+                _ => null,
+            };
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Spc: Failed to check Day {Day} outlook.", day);
             return null;
         }
+    }
+
+    /// <summary>Persists what GetOutlookAlertsAsync found. Called once those alerts have been posted.</summary>
+    public void SaveHistory()
+    {
+        if (!_historyChanged) return;
+        _historyChanged = false;
+        if (!_history!.Save(DateTimeOffset.UtcNow))
+            _logger.LogWarning("Spc: Could not write {File}; after a restart the next outlook may repeat or have no trend.", StateFile);
     }
 
     /// <summary>
@@ -360,43 +393,78 @@ public class SpcOutlookService
 
     /// <summary>
     /// Builds the post so the notification alone answers "is this day worth attention": day, tornado
-    /// chance and category in the headline, everything else on one line under it.
+    /// chance and category in the headline (with what they were in the previous outlook for the same
+    /// day, if they changed), everything else on one line under it.
     /// </summary>
-    internal static NwsAlert? BuildAlert(OutlookRisk risk, TimeZoneInfo timeZone)
+    internal static NwsAlert? BuildAlert(OutlookRisk risk, TimeZoneInfo timeZone, OutlookRisk? previous = null)
     {
         if (risk.Id == null || risk.Label == null) return null;
 
-        string day = risk.Issue is { } i && risk.Expire is { } e ? DayName(i, e, timeZone) : $"DAY {risk.Day}";
-        bool leadWithTornado = risk.Tornado.Probability != null;
-        string headline = leadWithTornado
-            ? $"{day}: Tornado {FormatPct(risk.Tornado, "< 2%")}, {risk.Label2}"
-            : $"{day}: {risk.Label2}";
+        string tornadoWas = previous is { Tornado.Available: true } && risk.Tornado.Available
+                            && previous.Tornado.Probability != risk.Tornado.Probability
+            ? $" (was {FormatPct(previous.Tornado, "< 2%")})" : "";
+        string categoryWas = previous != null && previous.Label != risk.Label ? $" (was {CategoryName(previous)})" : "";
 
+        bool leadWithTornado = risk.Tornado.Probability != null || tornadoWas != "";
+        string headline = $"{DayName(risk, timeZone)}: " +
+            (leadWithTornado ? $"Tornado {FormatPct(risk.Tornado, "< 2%")}{tornadoWas}, " : "") +
+            risk.Label2 + categoryWas;
+
+        var alert = NewAlert(risk, timeZone);
+        alert.Severity    = SeverityFor(risk.Label);
+        alert.Headline    = headline;
+        alert.Instruction = HazardLine(risk, leadWithTornado);
+        return alert;
+    }
+
+    /// <summary>
+    /// The risk went away or fell below Spc.MinRisk. Carries the earlier outlook's severity so every
+    /// platform whose MinSeverity let that one through also gets this.
+    /// </summary>
+    internal static NwsAlert BuildDroppedAlert(OutlookRisk risk, OutlookRisk previous, TimeZoneInfo timeZone)
+    {
+        var alert = NewAlert(risk, timeZone);
+        alert.MessageType = "Cancel";
+        alert.Severity    = SeverityFor(previous.Label);
+        alert.Headline    = $"{DayName(risk, timeZone)}: Risk dropped to {CategoryName(risk)} (was {CategoryName(previous)})";
+        alert.Instruction = risk.Label == null ? "" : HazardLine(risk, tornadoInHeadline: false);
+        return alert;
+    }
+
+    // "Slight Risk" -> "Slight"
+    private static string CategoryName(OutlookRisk risk) =>
+        risk.Label == null ? "none" : (risk.Label2 ?? risk.Label).Replace(" Risk", "");
+
+    private static string DayName(OutlookRisk risk, TimeZoneInfo timeZone) =>
+        risk.Issue is { } issue && risk.Expire is { } expire ? DayName(issue, expire, timeZone) : $"DAY {risk.Day}";
+
+    private static string HazardLine(OutlookRisk risk, bool tornadoInHeadline)
+    {
         // The tornado percentage is already in the headline; repeat only its intensity group.
         var hazards = new List<string>();
-        if (!leadWithTornado) hazards.Add(Hazard("Tornado", risk.Tornado, "< 2%"));
+        if (!tornadoInHeadline) hazards.Add(Hazard("Tornado", risk.Tornado, "< 2%"));
         else if (risk.Tornado.Cig != null) hazards.Add($"Tornado {risk.Tornado.Cig}");
         hazards.Add(Hazard("Wind", risk.Wind, "< 5%"));
         hazards.Add(Hazard("Hail", risk.Hail, "< 5%"));
 
-        return new NwsAlert
-        {
-            Id              = risk.Id,
-            Event           = $"SPC Day {risk.Day} Convective Outlook",
-            Headline        = headline,
-            AreaDesc        = "Monitored Area",
-            Severity        = SeverityFor(risk.Label),
-            SenderName      = "NOAA Storm Prediction Center",
-            Instruction     = string.Join(" | ", hazards),
-            Sent            = risk.Issue ?? DateTimeOffset.UtcNow,
-            ValidFrom       = risk.Valid,
-            Expires         = risk.Expire,
-            MapImageUrl     = BuildOutlookImageUrl(risk.Day, risk.Wfo, risk.State),
-            DetailsUrl      = $"https://www.spc.noaa.gov/products/outlook/day{risk.Day}otlk.html",
-            IsSpcOutlook    = true,
-            DisplayTimeZone = timeZone,
-        };
+        return string.Join(" | ", hazards);
     }
+
+    /// <summary>The fields every outlook post shares.</summary>
+    private static NwsAlert NewAlert(OutlookRisk risk, TimeZoneInfo timeZone) => new()
+    {
+        Id              = risk.Id!,
+        Event           = $"SPC Day {risk.Day} Convective Outlook",
+        AreaDesc        = "Monitored Area",
+        SenderName      = "NOAA Storm Prediction Center",
+        Sent            = risk.Issue ?? DateTimeOffset.UtcNow,
+        ValidFrom       = risk.Valid,
+        Expires         = risk.Expire,
+        MapImageUrl     = BuildOutlookImageUrl(risk.Day, risk.Wfo, risk.State),
+        DetailsUrl      = $"https://www.spc.noaa.gov/products/outlook/day{risk.Day}otlk.html",
+        IsSpcOutlook    = true,
+        DisplayTimeZone = timeZone,
+    };
 
     /// <summary>
     /// Builds an IEM Mesonet auto-plot URL showing the categorical outlook for the location's

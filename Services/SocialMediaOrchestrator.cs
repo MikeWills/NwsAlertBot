@@ -190,13 +190,15 @@ public class SocialMediaOrchestrator
             if (ct.IsCancellationRequested) break;
             if (_tracker.HasBeenPosted(alert.Id)) continue;
 
-            _logger.LogInformation("New SPC outlook: [{Severity}] {Event} — {AreaDesc}",
-                alert.Severity, alert.Event, alert.AreaDesc);
+            _logger.LogInformation("New SPC outlook: [{Severity}] {Headline}", alert.Severity, alert.Headline);
 
             await DownloadMapImageAsync(alert);
             await PostToAllPlatformsAsync(alert);
             _tracker.MarkPosted(alert.Id);
         }
+
+        // Only after posting: if the bot stops mid-loop, the next start finds these outlooks again.
+        if (!ct.IsCancellationRequested) _spc.SaveHistory();
     }
 
     /// <summary>
@@ -386,7 +388,9 @@ public class SocialMediaOrchestrator
 
         foreach (var line in ConfigReport.Summary(feeds, platforms))
             _logger.LogInformation("Config: {Line}", line);
-        foreach (var warning in platforms.SelectMany(ConfigReport.PlatformWarnings).Concat(ConfigReport.FeedWarnings(feeds, platforms)))
+        foreach (var warning in platforms.SelectMany(ConfigReport.PlatformWarnings)
+                     .Concat(ConfigReport.FeedWarnings(feeds, platforms))
+                     .Concat(_spc.ConfigWarnings))
             _logger.LogWarning("Config: {Warning}", warning);
     }
 

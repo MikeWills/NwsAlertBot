@@ -27,3 +27,4 @@ tailscale-setup.md
 .DS_Store
 Thumbs.db
 cpc_state.txt
+spc_outlook_state.json

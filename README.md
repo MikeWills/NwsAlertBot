@@ -639,6 +639,19 @@ and per-platform severity-mapping tables for each are in docs/TECHNICAL.md, link
 | **WPC Winter Storm Severity Index (WSSI)** | How much impact a winter storm is expected to have over the next 3 days (Minor → Extreme), for overall impact plus snow amount, snow load, ice, and blowing snow — one post listing each | `"Wssi": { "Enabled": true, "CheckIntervalSeconds": 1800 }` | [docs/TECHNICAL.md](docs/TECHNICAL.md#wpc-winter-storm-severity-index-wssi--how-it-works) |
 | **CPC Day 8-14 Hazards Outlook** | An early "start watching this" heads-up when your area is inside a Climate Prediction Center heavy snow / high wind / heavy precipitation risk area 8–14 days out; posts again only when something changes (entered, risk level or dates changed, or no longer in the area). Off by default on every platform — see below | `"Cpc": { "Enabled": true, "CheckIntervalSeconds": 1800, "Hazards": "snow,wind" }` | [docs/TECHNICAL.md](docs/TECHNICAL.md#cpc-day-8-14-hazards-outlook--how-it-works) |
 
+**Fewer, more useful SPC outlook posts.** By default you get a post every time SPC updates the
+outlook, about seven a day. To hear only about changes, and only about real severe weather risk:
+
+```json
+"Spc": { "Enabled": true, "SkipUnchanged": true, "MinRisk": "MRGL", "TornadoFocusPercent": 5 }
+```
+
+- `SkipUnchanged` — skip an update when nothing changed for your area. You still hear when the risk
+  goes up, goes down, or goes away.
+- `MinRisk` — the lowest risk level to post: `TSTM` (ordinary thunderstorms), `MRGL`, `SLGT`, `ENH`,
+  `MDT`, or `HIGH`. Leave it blank for everything.
+- `TornadoFocusPercent` — a tornado chance this high always posts, even below `MinRisk`.
+
 HWO is long-form text (no map image) intended primarily for personal use — its per-platform flag,
 `IncludeHwo`, defaults to `false` (opt-in) rather than `true` like the others. A common setup
 is enabling it only on a personal Discord DM or Telegram chat:

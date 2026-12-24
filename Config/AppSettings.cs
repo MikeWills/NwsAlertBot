@@ -763,6 +763,24 @@ public class SpcSettings
     /// </summary>
     public int CheckIntervalSeconds { get; set; } = 1800;
 
+    /// <summary>
+    /// Skip an outlook when its category, probabilities and CIG levels match the last one for the same
+    /// day, including when Day 2 becomes Day 1. Any change still posts, up or down, and so does the
+    /// risk dropping away. Default false: every SPC issuance posts.
+    /// </summary>
+    public bool SkipUnchanged { get; set; } = false;
+
+    /// <summary>
+    /// Lowest category to post: TSTM, MRGL, SLGT, ENH, MDT or HIGH. Blank = no restriction. When set,
+    /// falling below it is announced once.
+    /// </summary>
+    public string MinRisk { get; set; } = "";
+
+    /// <summary>
+    /// The tornado probability (percent) that matters to you. An outlook at or above it posts even when
+    /// its category is below MinRisk. SPC uses 2, 5, 10, 15, 30, 45 and 60. 0 = off.
+    /// </summary>
+    public int TornadoFocusPercent { get; set; } = 5;
 }
 
 public class SpcMcdSettings

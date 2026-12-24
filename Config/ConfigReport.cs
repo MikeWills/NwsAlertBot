@@ -30,6 +30,14 @@ public static class ConfigReport
         return warnings;
     }
 
+    public static List<string> SpcWarnings(SpcSettings spc)
+    {
+        var valid = Services.SpcOutlookHistory.Categories;
+        if (string.IsNullOrWhiteSpace(spc.MinRisk) || valid.Contains(spc.MinRisk.Trim(), StringComparer.OrdinalIgnoreCase))
+            return new();
+        return new() { $"Spc.MinRisk \"{spc.MinRisk}\" is unknown (valid: {string.Join(", ", valid)}); no minimum is applied." };
+    }
+
     public static List<string> PlatformWarnings(PlatformInfo platform)
     {
         var warnings = new List<string>();

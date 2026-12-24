@@ -206,7 +206,7 @@ public class NwsAlert
         string Local(DateTimeOffset t) => TimeZoneInfo.ConvertTime(t, DisplayTimeZone ?? TimeZoneInfo.Local)
             .ToString("ddd h:mm tt", CultureInfo.InvariantCulture);
 
-        string body = headlineInTitle ? "" : $"⚠️ {Headline}";
+        string body = headlineInTitle ? "" : $"{(MessageType == "Cancel" ? "✅" : "⚠️")} {Headline}";
         void Append(string separator, string? text)
         {
             if (string.IsNullOrWhiteSpace(text)) return;
