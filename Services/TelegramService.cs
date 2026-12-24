@@ -31,7 +31,7 @@ public class TelegramService
     public IPlatformFilterSettings Filter => _settings;
 
     public Task<bool> SendConfirmationAsync(string message) =>
-        SendMessageAsync(message, "confirmation");
+        SendMessageAsync(message, "confirmation", silent: false);
 
     public Task<bool> SendAlertAsync(NwsAlert alert)
     {
@@ -41,13 +41,15 @@ public class TelegramService
 
     private Task<bool> PostAlertInternalAsync(NwsAlert alert)
     {
-        if (alert.MapImageBytes != null)
-            return SendPhotoAsync(alert.MapImageBytes, alert.FormatPost(CaptionLimit), alert.Event);
+        bool silent = _settings.QuietUpdates && alert.IsRoutine;
 
-        return SendMessageAsync(alert.FormatPost(MessageLimit), alert.Event);
+        if (alert.MapImageBytes != null)
+            return SendPhotoAsync(alert.MapImageBytes, alert.FormatPost(CaptionLimit), alert.Event, silent);
+
+        return SendMessageAsync(alert.FormatPost(MessageLimit), alert.Event, silent);
     }
 
-    private async Task<bool> SendPhotoAsync(byte[] imageBytes, string caption, string label)
+    private async Task<bool> SendPhotoAsync(byte[] imageBytes, string caption, string label, bool silent)
     {
         if (!ValidateConfig(label)) return false;
 
@@ -61,6 +63,7 @@ public class TelegramService
             imageContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
             form.Add(imageContent, "photo", "map.png");
             form.Add(new StringContent(caption), "caption");
+            if (silent) form.Add(new StringContent("true"), "disable_notification");
 
             var response = await _http.PostAsync(url, form);
 
@@ -81,7 +84,7 @@ public class TelegramService
         }
     }
 
-    private async Task<bool> SendMessageAsync(string text, string label)
+    private async Task<bool> SendMessageAsync(string text, string label, bool silent)
     {
         if (!ValidateConfig(label)) return false;
 
@@ -95,6 +98,7 @@ public class TelegramService
                 ["text"] = text,
                 ["disable_web_page_preview"] = true
             };
+            if (silent) payload["disable_notification"] = true;
 
             var json = JsonSerializer.Serialize(payload);
             using var request = new HttpRequestMessage(HttpMethod.Post, url)

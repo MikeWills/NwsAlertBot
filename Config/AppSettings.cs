@@ -630,6 +630,13 @@ public class TelegramSettings : IPlatformFilterSettings
     /// </summary>
     public string ChatId { get; set; } = "";
 
+    /// <summary>
+    /// Deliver routine posts without a sound, so a sound means something changed that matters. Alerts
+    /// issued by NWS, mesoscale discussions and outlooks with tornado risk at or above
+    /// Spc.TornadoFocusPercent (or rising) always sound. Default false: everything sounds.
+    /// </summary>
+    public bool QuietUpdates { get; set; } = false;
+
     /// <inheritdoc cref="FacebookSettings.MinSeverity"/>
     public string MinSeverity { get; set; } = "";
 
