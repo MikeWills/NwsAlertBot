@@ -43,8 +43,8 @@ public class DiscordDmService
 
         var embed = new Dictionary<string, object?>
         {
-            ["title"]       = PlatformHelpers.TruncateWithEllipsis($"{alert.Event} — {alert.AreaDesc}", 256),
-            ["description"] = alert.FormatPost(EmbedDescriptionLimit),
+            ["title"]       = PlatformHelpers.EmbedTitle(alert),
+            ["description"] = alert.FormatPost(EmbedDescriptionLimit, headlineInTitle: true),
             ["color"]       = PlatformHelpers.DiscordSeverityColor(alert.Severity),
         };
         if (!string.IsNullOrWhiteSpace(alert.SenderName))

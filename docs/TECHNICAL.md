@@ -644,13 +644,25 @@ wind, and hail probability for the day.
 - **Categorical risk** (`TSTM` / `MRGL` / `SLGT` / `ENH` / `MDT` / `HIGH`) is checked
   independently for Day 1 and Day 2. A location with no categorical match ("None") never
   triggers an alert, on either day.
-- **Tornado / Wind / Hail probabilities** for that same location are looked up the same way and
-  always included in the post body, e.g.:
+- **Tornado / Wind / Hail probabilities** and conditional intensity groups (CIG) are looked up the
+  same way, taking the highest value across all monitored locations.
+- **Glance layout** (`NwsAlert.IsGlance`, `FormatGlance`) — the post is written for someone reading a
+  phone notification, so the headline alone carries the day, tornado chance and category:
   ```
-  Tornado: 5%
-  Wind: 15%
-  Hail: None
+  ⚠️ TODAY: Tornado 5%, Slight Risk
+  Tornado CIG1 | Wind 15% | Hail < 5%
+  Until Thu 7:00 AM
+
+  https://www.spc.noaa.gov/products/outlook/day1otlk.html
   ```
+  Discord and Pushover show the headline as their title and leave it out of the body. Later parts are
+  dropped whole when they don't fit, so a short platform loses the link or credits, not the numbers.
+  Below 2% the headline is just the category. An outlook that starts later (Day 2) shows
+  `Valid Thu 7:00 AM to Fri 7:00 AM` from SPC's `VALID_ISO`.
+- **Missing data is never shown as low risk.** `< 2%` means SPC drew no tornado contour there. If a
+  hazard file can't be downloaded, or its `ISSUE_ISO` differs from the category file's (a stale
+  copy), the outlook is held and re-checked on the next poll. On the third check it posts anyway with
+  `unavailable` for that hazard, so one broken file can't silence outlooks.
 - **Checked every `Spc.CheckIntervalSeconds`** (default 1800s = 30 min) — independent of
   `Polling.PollIntervalSeconds`, since SPC re-issues the Day 1 outlook ~5x/day and Day 2 ~2x/day;
   checking more often has no benefit.
@@ -1138,7 +1150,7 @@ Every alert's `DetailsUrl` is rendered as a `Details: {url}` line on every platf
 `NwsAlert.FormatPost` appends it for X/Facebook/Discord/DiscordDm/Telegram/Mastodon/Bluesky/
 Instagram, `PushoverService.BuildBody` appends it for Pushover, and
 `PlatformHelpers.BuildSmsText` appends it for Twilio/VoIP.ms. All three skip appending it when
-the URL is already present verbatim in `Instruction` — SPC Outlook/MCD/ERO/PWPF bake their details
+the URL is already present verbatim in `Instruction` — SPC MCD/ERO/PWPF bake their details
 link directly into `Instruction` at construction time (see below) so it survives on platforms
 that only ever rendered `Instruction`; without this dedup check every alert from those four
 sources would show the link twice. All three also only append the line if it fits within the
