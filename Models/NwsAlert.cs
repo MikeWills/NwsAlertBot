@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace NwsAlertBot.Models;
 
 public class NwsAlert
@@ -15,6 +17,10 @@ public class NwsAlert
     public string MessageType { get; set; } = "";
     public DateTimeOffset Sent { get; set; }
     public DateTimeOffset? Expires { get; set; }
+
+    /// <summary>When the forecast period starts, if that isn't the issue time (e.g. a Day 2 outlook). Shown only by the glance layout.</summary>
+    public DateTimeOffset? ValidFrom { get; set; }
+
     public DateTimeOffset? Ends { get; set; }
 
     /// <summary>Raw GeoJSON geometry string from the NWS feature. Null when the alert carries no polygon.</summary>
@@ -90,10 +96,20 @@ public class NwsAlert
     public TimeZoneInfo? DisplayTimeZone { get; set; }
 
     /// <summary>
+    /// True for posts whose Headline is written to be the whole answer in a phone notification, with
+    /// Instruction as short supporting text. Platforms with a title show Headline there.
+    /// </summary>
+    public bool IsGlance => IsSpcOutlook;
+
+    /// <summary>
     /// Formats a social media post. Truncates to fit within the given character limit.
     /// </summary>
-    public string FormatPost(int maxLength = 500)
+    /// <param name="maxLength">The platform's character limit.</param>
+    /// <param name="headlineInTitle">The platform already shows Headline as a title, so glance posts leave it out of the body.</param>
+    public string FormatPost(int maxLength = 500, bool headlineInTitle = false)
     {
+        if (IsGlance) return FormatGlance(maxLength, headlineInTitle);
+
         // Use headline if available, otherwise build from parts
         string header = !string.IsNullOrWhiteSpace(Headline)
             ? Headline
@@ -107,17 +123,7 @@ public class NwsAlert
         {
             issuedLine = $"\nIssued: {TimeZoneInfo.ConvertTime(Sent, DisplayTimeZone):ddd MMM d h:mm tt}";
             if (expiresAt.HasValue)
-            {
-                if (IsSpcOutlook)
-                {
-                    expiresLine = $"\nValid: {TimeZoneInfo.ConvertTime(Sent, DisplayTimeZone):ddd MMM d h:mm tt}" +
-                                  $"\nExpires: {TimeZoneInfo.ConvertTime(expiresAt.Value, DisplayTimeZone):ddd MMM d h:mm tt}";
-                }
-                else
-                {
-                    expiresLine = $"\nExpires: {TimeZoneInfo.ConvertTime(expiresAt.Value, DisplayTimeZone):ddd MMM d h:mm tt}";
-                }
-            }
+                expiresLine = $"\nExpires: {TimeZoneInfo.ConvertTime(expiresAt.Value, DisplayTimeZone):ddd MMM d h:mm tt}";
         }
         else
         {
@@ -174,15 +180,6 @@ public class NwsAlert
                 if (withInstruction.Length <= maxLength)
                     body = withInstruction;
             }
-
-            // Append IEM attribution for SPC outlook map images
-            if (IsSpcOutlook)
-            {
-                const string attribution = "\n\nImages generated via Iowa State University (https://mesonet.agron.iastate.edu/)";
-                string withAttribution = body + attribution;
-                if (withAttribution.Length <= maxLength)
-                    body = withAttribution;
-            }
         }
 
         // Append the details link, unless SPC Outlook/MCD/ERO already baked it into Instruction.
@@ -198,6 +195,36 @@ public class NwsAlert
             body = body[..(maxLength - 3)] + "...";
 
         return body;
+    }
+
+    /// <summary>
+    /// Glance layout: headline, supporting text and time first, housekeeping after. Each later part is
+    /// added only if it fits whole, so a short platform loses the housekeeping, never the numbers.
+    /// </summary>
+    private string FormatGlance(int maxLength, bool headlineInTitle)
+    {
+        string Local(DateTimeOffset t) => TimeZoneInfo.ConvertTime(t, DisplayTimeZone ?? TimeZoneInfo.Local)
+            .ToString("ddd h:mm tt", CultureInfo.InvariantCulture);
+
+        string body = headlineInTitle ? "" : $"⚠️ {Headline}";
+        void Append(string separator, string? text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            string added = body.Length == 0 ? text : body + separator + text;
+            if (added.Length <= maxLength) body = added;
+        }
+
+        Append("\n", Instruction);
+        if ((Ends ?? Expires) is { } until)
+            Append("\n", ValidFrom is { } from && from - Sent > TimeSpan.FromHours(1)
+                ? $"Valid {Local(from)} to {Local(until)}"
+                : $"Until {Local(until)}");
+        Append("\n\n", DetailsUrl);
+        Append("\n\n", $"{Event}, issued {Local(Sent)}");
+        if (IsSpcOutlook)
+            Append("\n", "Images generated via Iowa State University (https://mesonet.agron.iastate.edu/)");
+
+        return body.Length > maxLength ? body[..(maxLength - 3)] + "..." : body;
     }
 
 }

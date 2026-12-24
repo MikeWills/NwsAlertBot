@@ -39,9 +39,7 @@ public class PushoverService
             ? _settings.ExtremePriority
             : _settings.DefaultPriority;
 
-        string title = PlatformHelpers.TruncateWithEllipsis($"⚠️ {alert.Event}", 250);
-
-        return await SendAsync(title, BuildBody(alert), priority, alert.Event);
+        return await SendAsync(BuildTitle(alert), BuildBody(alert), priority, alert.Event);
     }
 
     private async Task<bool> SendAsync(string title, string message, int priority, string label)
@@ -90,8 +88,13 @@ public class PushoverService
         }
     }
 
+    internal static string BuildTitle(NwsAlert alert) =>
+        PlatformHelpers.TruncateWithEllipsis($"⚠️ {(alert.IsGlance ? alert.Headline : alert.Event)}", 250);
+
     internal static string BuildBody(NwsAlert alert)
     {
+        if (alert.IsGlance) return alert.FormatPost(1024, headlineInTitle: true);
+
         var sb = new StringBuilder();
         if (!string.IsNullOrWhiteSpace(alert.AreaDesc)) sb.AppendLine(alert.AreaDesc);
         var expiresAt = alert.Ends ?? alert.Expires;

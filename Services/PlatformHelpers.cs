@@ -9,6 +9,10 @@ internal static class PlatformHelpers
     internal static string TruncateWithEllipsis(string value, int maxLength) =>
         value.Length <= maxLength ? value : value[..(maxLength - 3)] + "...";
 
+    /// <summary>Discord embed title (256-char limit): the headline for glance posts, otherwise event and area.</summary>
+    internal static string EmbedTitle(NwsAlert alert) =>
+        TruncateWithEllipsis(alert.IsGlance ? alert.Headline : $"{alert.Event} — {alert.AreaDesc}", 256);
+
     /// <summary>Appends a cache-busting query parameter so platforms don't serve a stale cached image.</summary>
     internal static string? CacheBust(string? url, string alertId)
     {
@@ -25,7 +29,8 @@ internal static class PlatformHelpers
     /// </summary>
     internal static string BuildSmsText(NwsAlert alert, int maxLength)
     {
-        string header = $"NWS ALERT: {alert.Event}";
+        // Glance posts put the whole answer in the headline, so there is no generic prefix or area line.
+        string header = alert.IsGlance ? alert.Headline : $"NWS ALERT: {alert.Event}";
 
         // SPC MCD/Outlook embed the details link at the end of Instruction so platforms that
         // only render Instruction (no separate DetailsUrl line) still show it. SMS appends the
@@ -41,12 +46,12 @@ internal static class PlatformHelpers
         var expiresAt = alert.Ends ?? alert.Expires;
         string detailsLine = !string.IsNullOrWhiteSpace(alert.DetailsUrl) ? $"\nDetails: {alert.DetailsUrl}" : "";
 
-        string[] optionalLines =
-        {
-            !string.IsNullOrWhiteSpace(alert.AreaDesc) ? $"\n{alert.AreaDesc}" : "",
-            expiresAt.HasValue ? $"\nUntil: {expiresAt.Value.ToLocalTime():ddd h:mm tt zzz}" : "",
-            !string.IsNullOrWhiteSpace(instruction) ? $"\n{instruction}" : "",
-        };
+        string areaLine        = !string.IsNullOrWhiteSpace(alert.AreaDesc) ? $"\n{alert.AreaDesc}" : "";
+        string untilLine       = expiresAt.HasValue ? $"\nUntil: {expiresAt.Value.ToLocalTime():ddd h:mm tt zzz}" : "";
+        string instructionLine = !string.IsNullOrWhiteSpace(instruction) ? $"\n{instruction}" : "";
+        string[] optionalLines = alert.IsGlance
+            ? [instructionLine, untilLine]
+            : [areaLine, untilLine, instructionLine];
 
         string body = header;
         int budget = maxLength - detailsLine.Length;

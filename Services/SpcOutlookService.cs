@@ -27,9 +27,40 @@ public class SpcOutlookService
 
     private const string BaseUrl = "https://www.spc.noaa.gov/products/outlook/";
 
-    private List<(string Code, string Name, double Lat, double Lon, string? Wfo, string? State)>? _locations;
+    private List<MonitoredLocation>? _locations;
     private DateTimeOffset _lastCheckedUtc = DateTimeOffset.MinValue;
     private readonly TimeZoneInfo _timeZone;
+
+    /// <summary>How many checks an outlook with a missing hazard layer gets before it is posted as "unavailable".</summary>
+    private const int MaxIncompleteChecks = 3;
+
+    // Day -> the outlook last seen with a missing hazard layer, and how many checks it has been missing for.
+    private readonly Dictionary<int, (string Id, int Checks)> _incomplete = new();
+
+    internal record MonitoredLocation(string Code, double Lat, double Lon, string? Wfo, string? State);
+
+    /// <summary>
+    /// One hazard's highest risk over the monitored locations. Available = false means the layer
+    /// couldn't be read, which must never be shown as "below threshold". A null Probability on an
+    /// available layer does mean below SPC's lowest contour (2% tornado, 5% wind/hail).
+    /// </summary>
+    internal record HazardRisk(bool Available, double? Probability, string? Cig);
+
+    /// <summary>The highest risk across the monitored locations for one outlook. Label is null when none is in any category.</summary>
+    internal record OutlookRisk(
+        int Day, int Dn, string? Label, string? Label2,
+        HazardRisk Tornado, HazardRisk Wind, HazardRisk Hail,
+        DateTimeOffset? Issue, DateTimeOffset? Valid, DateTimeOffset? Expire,
+        string? Wfo, string? State)
+    {
+        public bool IsComplete => Tornado.Available && Wind.Available && Hail.Available;
+
+        /// <summary>
+        /// Dedup ID from ISSUE_ISO, or EXPIRE_ISO (stable for the outlook period) if that's absent. Never
+        /// UtcNow: it would re-post the same outlook every poll. Null when SPC gave neither.
+        /// </summary>
+        public string? Id => (Issue ?? Expire) is { } stamp ? $"SPC-Day{Day}-{stamp:yyyyMMddHHmm}" : null;
+    }
 
     public SpcOutlookService(HttpClient http, SpcSettings settings, LocationSettings location, NwsZoneService zones, ILogger<SpcOutlookService> logger)
     {
@@ -89,12 +120,12 @@ public class SpcOutlookService
         return results;
     }
 
-    private async Task<List<(string Code, string Name, double Lat, double Lon, string? Wfo, string? State)>> EnsureLocationsResolvedAsync()
+    private async Task<List<MonitoredLocation>> EnsureLocationsResolvedAsync()
     {
         if (_locations != null) return _locations;
 
         var codes = _location.Zones.Concat(_location.Counties).ToList();
-        var resolved = new List<(string Code, string Name, double Lat, double Lon, string? Wfo, string? State)>();
+        var resolved = new List<MonitoredLocation>();
 
         foreach (var code in codes)
         {
@@ -112,7 +143,7 @@ public class SpcOutlookService
                 continue;
             }
 
-            resolved.Add((code, code, centroid.Value.Lat, centroid.Value.Lon, info.Cwa, info.State));
+            resolved.Add(new(code, centroid.Value.Lat, centroid.Value.Lon, info.Cwa, info.State));
         }
 
         _locations = resolved;
@@ -125,7 +156,7 @@ public class SpcOutlookService
         return resolved;
     }
 
-    private async Task<NwsAlert?> CheckDayAsync(int day, List<(string Code, string Name, double Lat, double Lon, string? Wfo, string? State)> locations)
+    private async Task<NwsAlert?> CheckDayAsync(int day, List<MonitoredLocation> locations)
     {
         try
         {
@@ -136,50 +167,17 @@ public class SpcOutlookService
 
             if (catDoc == null) return null;
 
-            var catFeatures  = catDoc.RootElement.GetProperty("features");
-            var tornFeatures = tornDoc?.RootElement.GetProperty("features");
-            var windFeatures = windDoc?.RootElement.GetProperty("features");
-            var hailFeatures = hailDoc?.RootElement.GetProperty("features");
-
-            // One alert per day: find the highest risk across all monitored locations.
-            int bestDn = -1;
-            string? bestLabel = null, bestLabel2 = null;
-            DateTimeOffset? bestIssue = null, bestExpire = null;
-            string? bestWfo = null, bestState = null;
-            double? maxTorn = null, maxWind = null, maxHail = null;
-            string? sigTorn = null, sigWind = null, sigHail = null;
-
-            foreach (var loc in locations)
+            var risk = Evaluate(day, catDoc, tornDoc, windDoc, hailDoc, locations);
+            if (risk?.Label == null) return null;
+            if (risk.Id == null)
             {
-                var (dn, label, label2, issue, expire) = FindCategorical(catFeatures, loc.Lon, loc.Lat);
-                if (label == null) continue;
-
-                maxTorn = MaxNullable(maxTorn, FindMaxProbability(tornFeatures, loc.Lon, loc.Lat));
-                maxWind = MaxNullable(maxWind, FindMaxProbability(windFeatures, loc.Lon, loc.Lat));
-                maxHail = MaxNullable(maxHail, FindMaxProbability(hailFeatures, loc.Lon, loc.Lat));
-
-                if (tornFeatures.HasValue) sigTorn = MaxSig(sigTorn, FindSig(tornFeatures.Value, loc.Lon, loc.Lat));
-                if (windFeatures.HasValue) sigWind = MaxSig(sigWind, FindSig(windFeatures.Value, loc.Lon, loc.Lat));
-                if (hailFeatures.HasValue) sigHail = MaxSig(sigHail, FindSig(hailFeatures.Value, loc.Lon, loc.Lat));
-
-                if (dn > bestDn)
-                {
-                    bestDn     = dn;
-                    bestLabel  = label;
-                    bestLabel2 = label2;
-                    bestIssue  = issue;
-                    bestExpire = expire;
-                    bestWfo    = loc.Wfo;
-                    bestState  = loc.State;
-                }
+                _logger.LogWarning("Spc: Skipping Day {Day} outlook — both ISSUE_ISO and EXPIRE_ISO are absent.", day);
+                return null;
             }
 
-            if (bestLabel == null) return null;
+            if (ShouldRetryIncomplete(risk)) return null;
 
-            var alert = BuildAlert(day, bestWfo, bestState, bestLabel, bestLabel2!, bestIssue, bestExpire, maxTorn, maxWind, maxHail, sigTorn, sigWind, sigHail, _timeZone);
-            if (alert == null)
-                _logger.LogWarning("Spc: Skipping Day {Day} outlook — both ISSUE_ISO and EXPIRE_ISO are absent.", day);
-            return alert;
+            return BuildAlert(risk, _timeZone);
         }
         catch (Exception ex)
         {
@@ -188,11 +186,91 @@ public class SpcOutlookService
         }
     }
 
-    private static double? MaxNullable(double? a, double? b) =>
-        a == null ? b : b == null ? a : Math.Max(a.Value, b.Value);
+    /// <summary>
+    /// True while an outlook with an unreadable hazard layer should be held and re-checked on the next
+    /// poll instead of posted. Gives up after MaxIncompleteChecks so a layer SPC stops publishing can't
+    /// silence outlooks entirely; the post then says "unavailable" for that hazard.
+    /// </summary>
+    private bool ShouldRetryIncomplete(OutlookRisk risk)
+    {
+        if (risk.IsComplete)
+        {
+            _incomplete.Remove(risk.Day);
+            return false;
+        }
 
-    private static string? MaxSig(string? a, string? b) =>
-        a == null ? b : b == null ? a : string.CompareOrdinal(b, a) > 0 ? b : a;
+        int checks = _incomplete.TryGetValue(risk.Day, out var seen) && seen.Id == risk.Id ? seen.Checks + 1 : 1;
+        _incomplete[risk.Day] = (risk.Id!, checks);
+        if (checks >= MaxIncompleteChecks) return false;
+
+        _logger.LogWarning("Spc: Day {Day} outlook is missing hazard data; retrying next poll ({Checks}/{Max}).",
+            risk.Day, checks, MaxIncompleteChecks);
+        _lastCheckedUtc = DateTimeOffset.MinValue;
+        return true;
+    }
+
+    /// <summary>Highest categorical, tornado, wind and hail risk across all locations, or null if the category layer is empty.</summary>
+    internal static OutlookRisk? Evaluate(
+        int day, JsonDocument cat, JsonDocument? torn, JsonDocument? wind, JsonDocument? hail, List<MonitoredLocation> locations)
+    {
+        var catFeatures = cat.RootElement.GetProperty("features");
+        if (catFeatures.GetArrayLength() == 0) return null;
+
+        // Every feature in a layer carries the same times, including the empty "no risk" feature.
+        var times = catFeatures[0].GetProperty("properties");
+        var issue = ParseIso(times, "ISSUE_ISO");
+
+        int bestDn = -1;
+        string? label = null, label2 = null;
+        MonitoredLocation? bestLocation = null;
+        foreach (var loc in locations)
+        {
+            var (dn, locLabel, locLabel2) = FindCategorical(catFeatures, loc);
+            if (locLabel == null || dn <= bestDn) continue;
+            (bestDn, label, label2, bestLocation) = (dn, locLabel, locLabel2, loc);
+        }
+
+        return new OutlookRisk(
+            day, bestDn, label, label2,
+            EvaluateHazard(torn, issue, locations), EvaluateHazard(wind, issue, locations), EvaluateHazard(hail, issue, locations),
+            issue, ParseIso(times, "VALID_ISO"), ParseIso(times, "EXPIRE_ISO"),
+            bestLocation?.Wfo, bestLocation?.State);
+    }
+
+    private static HazardRisk EvaluateHazard(JsonDocument? layer, DateTimeOffset? catIssue, List<MonitoredLocation> locations)
+    {
+        var unavailable = new HazardRisk(false, null, null);
+        if (layer == null) return unavailable;
+
+        // SPC publishes the layers as separate files; one from another issuance doesn't belong to this outlook.
+        var features = layer.RootElement.GetProperty("features");
+        if (features.GetArrayLength() == 0 || ParseIso(features[0].GetProperty("properties"), "ISSUE_ISO") != catIssue)
+            return unavailable;
+
+        double? probability = null;
+        string? cig = null;
+        foreach (var feature in features.EnumerateArray())
+        {
+            // Labels are a probability ("0.05"), a conditional intensity group ("CIG1"), or text such as
+            // "Less Than 2% All Areas" on the empty no-risk feature.
+            var value = feature.GetProperty("properties").GetProperty("LABEL").GetString();
+            if (string.IsNullOrEmpty(value)) continue;
+            bool isCig = value.StartsWith("CIG", StringComparison.OrdinalIgnoreCase);
+            double pct = 0;
+            if (!isCig && !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out pct)) continue;
+            if (!locations.Any(loc => IsInside(feature, loc))) continue;
+
+            if (isCig)
+            {
+                if (string.CompareOrdinal(value, cig) > 0) cig = value;
+            }
+            else if (probability == null || pct > probability) probability = pct;
+        }
+        return new HazardRisk(true, probability, cig);
+    }
+
+    private static bool IsInside(JsonElement feature, MonitoredLocation loc) =>
+        PolygonGeometry.PointInGeometry(feature.GetProperty("geometry"), loc.Lon, loc.Lat);
 
     private async Task<JsonDocument?> FetchLayerAsync(string fileName)
     {
@@ -215,16 +293,14 @@ public class SpcOutlookService
         }
     }
 
-    private static (int Dn, string? Label, string? Label2, DateTimeOffset? Issue, DateTimeOffset? Expire) FindCategorical(
-        JsonElement features, double lon, double lat)
+    private static (int Dn, string? Label, string? Label2) FindCategorical(JsonElement features, MonitoredLocation loc)
     {
         int bestDn = -1;
         string? label = null, label2 = null;
-        DateTimeOffset? issue = null, expire = null;
 
         foreach (var feature in features.EnumerateArray())
         {
-            if (!PolygonGeometry.PointInGeometry(feature.GetProperty("geometry"), lon, lat)) continue;
+            if (!IsInside(feature, loc)) continue;
 
             var props = feature.GetProperty("properties");
             if (!props.TryGetProperty("DN", out var dnEl) || !dnEl.TryGetInt32(out int dn)) continue;
@@ -233,47 +309,9 @@ public class SpcOutlookService
             bestDn = dn;
             label  = props.GetProperty("LABEL").GetString();
             label2 = props.GetProperty("LABEL2").GetString();
-            issue  = ParseIso(props, "ISSUE_ISO");
-            expire = ParseIso(props, "EXPIRE_ISO");
         }
 
-        return (bestDn, label, label2, issue, expire);
-    }
-
-    private static double? FindMaxProbability(JsonElement? features, double lon, double lat)
-    {
-        if (features == null) return null;
-
-        double? best = null;
-        foreach (var feature in features.Value.EnumerateArray())
-        {
-            var props = feature.GetProperty("properties");
-            var labelStr = props.GetProperty("LABEL").GetString();
-            // SIGN is the significant-severe hatch polygon — not a numeric probability; handled separately.
-            if (labelStr == null || !double.TryParse(labelStr, CultureInfo.InvariantCulture, out var pct))
-                continue;
-
-            if (!PolygonGeometry.PointInGeometry(feature.GetProperty("geometry"), lon, lat)) continue;
-            if (best == null || pct > best) best = pct;
-        }
-
-        return best;
-    }
-
-    // SPC significant-severe hatching uses labels "CIG1", "CIG2", etc. — not numeric probabilities.
-    // Returns the highest significant label covering the point, or null if none.
-    private static string? FindSig(JsonElement features, double lon, double lat)
-    {
-        string? best = null;
-        foreach (var feature in features.EnumerateArray())
-        {
-            var props = feature.GetProperty("properties");
-            var label = props.GetProperty("LABEL").GetString();
-            if (label == null || !label.StartsWith("CIG", StringComparison.OrdinalIgnoreCase)) continue;
-            if (!PolygonGeometry.PointInGeometry(feature.GetProperty("geometry"), lon, lat)) continue;
-            if (best == null || string.CompareOrdinal(label, best) > 0) best = label;
-        }
-        return best;
+        return (bestDn, label, label2);
     }
 
     // SPC timestamps are UTC. AssumeUniversal treats offset-free strings as UTC;
@@ -287,54 +325,76 @@ public class SpcOutlookService
             ? dt : null;
     }
 
-    private static NwsAlert? BuildAlert(int day, string? wfo, string? state, string label, string label2,
-        DateTimeOffset? issue, DateTimeOffset? expire,
-        double? tornPct, double? windPct, double? hailPct,
-        string? sigTorn, string? sigWind, string? sigHail,
-        TimeZoneInfo timeZone)
+    internal static string SeverityFor(string? label) => label switch
     {
-        string severity = label switch
+        "HIGH" => "Extreme",
+        "MDT"  => "Severe",
+        "ENH"  => "Severe",
+        "SLGT" => "Moderate",
+        _      => "Minor", // MRGL, TSTM
+    };
+
+    /// <summary>
+    /// "TODAY" / "TOMORROW (Thu)" / "FRI" for the outlook's convective day, relative to the local date it
+    /// was issued. An outlook day ends at 12Z, so the day it describes began 24 hours before that.
+    /// </summary>
+    internal static string DayName(DateTimeOffset issue, DateTimeOffset expire, TimeZoneInfo timeZone)
+    {
+        var day = TimeZoneInfo.ConvertTime(expire.AddDays(-1), timeZone);
+        int daysOut = (day.Date - TimeZoneInfo.ConvertTime(issue, timeZone).Date).Days;
+        string weekday = day.ToString("ddd", CultureInfo.InvariantCulture);
+        return daysOut switch
         {
-            "HIGH" => "Extreme",
-            "MDT"  => "Severe",
-            "ENH"  => "Severe",
-            "SLGT" => "Moderate",
-            _      => "Minor", // MRGL, TSTM
+            <= 0 => "TODAY",
+            1    => $"TOMORROW ({weekday})",
+            _    => weekday.ToUpperInvariant(),
         };
+    }
 
-        // SPC minimum thresholds: tornado polygons start at 2%, wind/hail at 5%.
-        // No polygon for a point means the probability is below that threshold, not zero.
-        // "Significant" (SIGN hatch) = 10%+ chance of EF2+ tornado, 2"+ hail, or 65+ kt wind.
-        static string Sig(string? s) => s != null ? $" — {s}" : "";
-        static string FormatTornPct(double? p, string? sig) =>
-            (p.HasValue ? $"{p.Value * 100:0}%" : "< 2%") + Sig(sig);
-        static string FormatWindHailPct(double? p, string? sig) =>
-            (p.HasValue ? $"{p.Value * 100:0}%" : "< 5%") + Sig(sig);
+    // SPC's lowest contours are 2% (tornado) and 5% (wind/hail); no polygon means below that, not zero.
+    private static string FormatPct(HazardRisk risk, string below) =>
+        !risk.Available ? "unavailable" : risk.Probability is { } p ? $"{p * 100:0}%" : below;
 
-        string detailsUrl = $"https://www.spc.noaa.gov/products/outlook/day{day}otlk.html";
-        string instruction = $"Tornado: {FormatTornPct(tornPct, sigTorn)}\nWind: {FormatWindHailPct(windPct, sigWind)}\nHail: {FormatWindHailPct(hailPct, sigHail)}" +
-                             $"\nFor more details: {detailsUrl}";
-        // Prefer ISSUE_ISO for the dedup ID; fall back to EXPIRE_ISO (stable for the outlook period).
-        // Never use UtcNow — it changes every minute and would re-post the same outlook every poll cycle.
-        var stamp = issue ?? expire;
-        if (stamp == null) return null;
-        string issueStamp = stamp.Value.ToString("yyyyMMddHHmm");
+    private static string Hazard(string name, HazardRisk risk, string below) =>
+        $"{name} {FormatPct(risk, below)}" + (risk.Cig != null ? $" {risk.Cig}" : "");
+
+    /// <summary>
+    /// Builds the post so the notification alone answers "is this day worth attention": day, tornado
+    /// chance and category in the headline, everything else on one line under it.
+    /// </summary>
+    internal static NwsAlert? BuildAlert(OutlookRisk risk, TimeZoneInfo timeZone)
+    {
+        if (risk.Id == null || risk.Label == null) return null;
+
+        string day = risk.Issue is { } i && risk.Expire is { } e ? DayName(i, e, timeZone) : $"DAY {risk.Day}";
+        bool leadWithTornado = risk.Tornado.Probability != null;
+        string headline = leadWithTornado
+            ? $"{day}: Tornado {FormatPct(risk.Tornado, "< 2%")}, {risk.Label2}"
+            : $"{day}: {risk.Label2}";
+
+        // The tornado percentage is already in the headline; repeat only its intensity group.
+        var hazards = new List<string>();
+        if (!leadWithTornado) hazards.Add(Hazard("Tornado", risk.Tornado, "< 2%"));
+        else if (risk.Tornado.Cig != null) hazards.Add($"Tornado {risk.Tornado.Cig}");
+        hazards.Add(Hazard("Wind", risk.Wind, "< 5%"));
+        hazards.Add(Hazard("Hail", risk.Hail, "< 5%"));
 
         return new NwsAlert
         {
-            Id           = $"SPC-Day{day}-{issueStamp}",
-            Event        = $"SPC Day {day} Convective Outlook",
-            Headline     = $"{label2} ({label}) — Day {day} Convective Outlook",
-            AreaDesc     = "Monitored Area",
-            Severity     = severity,
-            SenderName   = "NOAA Storm Prediction Center",
-            Instruction  = instruction,
-            Sent         = issue ?? DateTimeOffset.UtcNow,
-            Expires      = expire,
-            MapImageUrl      = BuildOutlookImageUrl(day, wfo, state),
-            DetailsUrl       = detailsUrl,
-            IsSpcOutlook     = true,
-            DisplayTimeZone  = timeZone,
+            Id              = risk.Id,
+            Event           = $"SPC Day {risk.Day} Convective Outlook",
+            Headline        = headline,
+            AreaDesc        = "Monitored Area",
+            Severity        = SeverityFor(risk.Label),
+            SenderName      = "NOAA Storm Prediction Center",
+            Instruction     = string.Join(" | ", hazards),
+            Sent            = risk.Issue ?? DateTimeOffset.UtcNow,
+            ValidFrom       = risk.Valid,
+            Expires         = risk.Expire,
+            MapImageUrl     = BuildOutlookImageUrl(risk.Day, risk.Wfo, risk.State),
+            DetailsUrl      = $"https://www.spc.noaa.gov/products/outlook/day{risk.Day}otlk.html",
+            IsSpcOutlook    = true,
+            DisplayTimeZone = timeZone,
         };
     }
 
