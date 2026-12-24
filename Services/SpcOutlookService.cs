@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using NetTopologySuite.Geometries;
 using NwsAlertBot.Config;
 using NwsAlertBot.Models;
 
@@ -40,8 +41,6 @@ public class SpcOutlookService
     private const string StateFile = "spc_outlook_state.json";
     private SpcOutlookHistory? _history;
     private bool _historyChanged;
-
-    internal record MonitoredLocation(string Code, double Lat, double Lon, string? Wfo, string? State);
 
     /// <summary>
     /// One hazard's highest risk over the monitored locations. Available = false means the layer
@@ -117,7 +116,8 @@ public class SpcOutlookService
             return new();
         }
 
-        _history ??= new SpcOutlookHistory(StateFile, string.Join(",", locations.Select(l => l.Code).Order(StringComparer.Ordinal)));
+        _history ??= new SpcOutlookHistory(StateFile,
+            (MonitoredLocation.IsCenterMode(_settings.AreaMatch) ? "Center:" : "Overlap:") + string.Join(",", locations.Select(l => l.Code).Order(StringComparer.Ordinal)));
 
         var results = new List<NwsAlert>();
         foreach (var day in new[] { 1, 2 })
@@ -145,14 +145,14 @@ public class SpcOutlookService
                 continue;
             }
 
-            var centroid = PolygonGeometry.ComputeCentroid(info.Geometry);
-            if (centroid == null)
+            var location = MonitoredLocation.Create(code, info, _settings.AreaMatch);
+            if (location == null)
             {
-                _logger.LogWarning("Spc: Could not compute a centroid for {Code}; this location will not be monitored.", code);
+                _logger.LogWarning("Spc: No usable polygon for {Code}; this location will not be monitored.", code);
                 continue;
             }
 
-            resolved.Add(new(code, centroid.Value.Lat, centroid.Value.Lon, info.Cwa, info.State));
+            resolved.Add(location);
         }
 
         _locations = resolved;
@@ -261,9 +261,10 @@ public class SpcOutlookService
         int bestDn = -1;
         string? label = null, label2 = null;
         MonitoredLocation? bestLocation = null;
+        var categories = ParseAreas(catFeatures);
         foreach (var loc in locations)
         {
-            var (dn, locLabel, locLabel2) = FindCategorical(catFeatures, loc);
+            var (dn, locLabel, locLabel2) = FindCategorical(categories, loc);
             if (locLabel == null || dn <= bestDn) continue;
             (bestDn, label, label2, bestLocation) = (dn, locLabel, locLabel2, loc);
         }
@@ -296,7 +297,8 @@ public class SpcOutlookService
             bool isCig = value.StartsWith("CIG", StringComparison.OrdinalIgnoreCase);
             double pct = 0;
             if (!isCig && !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out pct)) continue;
-            if (!locations.Any(loc => IsInside(feature, loc))) continue;
+            var area = PolygonGeometry.ParseArea(feature.GetProperty("geometry").GetRawText());
+            if (!locations.Any(loc => loc.IsIn(area))) continue;
 
             if (isCig)
             {
@@ -307,8 +309,10 @@ public class SpcOutlookService
         return new HazardRisk(true, probability, cig);
     }
 
-    private static bool IsInside(JsonElement feature, MonitoredLocation loc) =>
-        PolygonGeometry.PointInGeometry(feature.GetProperty("geometry"), loc.Lon, loc.Lat);
+    private static List<(JsonElement Props, Geometry? Area)> ParseAreas(JsonElement features) =>
+        features.EnumerateArray()
+            .Select(f => (f.GetProperty("properties"), PolygonGeometry.ParseArea(f.GetProperty("geometry").GetRawText())))
+            .ToList();
 
     private async Task<JsonDocument?> FetchLayerAsync(string fileName)
     {
@@ -331,16 +335,14 @@ public class SpcOutlookService
         }
     }
 
-    private static (int Dn, string? Label, string? Label2) FindCategorical(JsonElement features, MonitoredLocation loc)
+    private static (int Dn, string? Label, string? Label2) FindCategorical(List<(JsonElement Props, Geometry? Area)> features, MonitoredLocation loc)
     {
         int bestDn = -1;
         string? label = null, label2 = null;
 
-        foreach (var feature in features.EnumerateArray())
+        foreach (var (props, area) in features)
         {
-            if (!IsInside(feature, loc)) continue;
-
-            var props = feature.GetProperty("properties");
+            if (!loc.IsIn(area)) continue;
             if (!props.TryGetProperty("DN", out var dnEl) || !dnEl.TryGetInt32(out int dn)) continue;
             if (dn <= bestDn) continue;
 

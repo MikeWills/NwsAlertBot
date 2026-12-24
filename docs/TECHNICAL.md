@@ -488,7 +488,8 @@ credentials. How to obtain each credential is in the README's
   "CheckIntervalSeconds": 1800,
   "SkipUnchanged": false,
   "MinRisk": "",
-  "TornadoFocusPercent": 5
+  "TornadoFocusPercent": 5,
+  "AreaMatch": "Overlap"
 }
 ```
 
@@ -499,13 +500,15 @@ credentials. How to obtain each credential is in the README's
 | `SkipUnchanged` | Skip an outlook whose category, probabilities and CIGs match the last one for the same day | `false` |
 | `MinRisk` | Lowest category to post: `TSTM`, `MRGL`, `SLGT`, `ENH`, `MDT`, `HIGH`. Blank means no restriction; an unknown value is reported at startup and ignored | `""` |
 | `TornadoFocusPercent` | Tornado probability (percent) that posts even when the category is below `MinRisk`, and sounds when `Telegram.QuietUpdates` is on. `0` = off | `5` |
+| `AreaMatch` | `Overlap`: any part of a zone/county inside the risk area counts. `Center`: only its center point. An unknown value is reported at startup and treated as `Overlap` | `"Overlap"` |
 
 `SpcMcd` (see [SPC Mesoscale Discussion Monitoring](#spc-mesoscale-discussion-monitoring--how-it-works)):
 
 ```json
 "SpcMcd": {
   "Enabled": false,
-  "CheckIntervalSeconds": 300
+  "CheckIntervalSeconds": 300,
+  "AreaMatch": "Overlap"
 }
 ```
 
@@ -513,6 +516,7 @@ credentials. How to obtain each credential is in the README's
 |---|---|---|
 | `Enabled` | Whether to monitor SPC Mesoscale Discussions for the monitored area | `false` |
 | `CheckIntervalSeconds` | Minimum seconds between MCD checks (MCDs expire in 1–3 h) | `300` |
+| `AreaMatch` | `Overlap`: any part of a zone/county inside the risk area counts. `Center`: only its center point. An unknown value is reported at startup and treated as `Overlap` | `"Overlap"` |
 
 Per-platform, MCDs are controlled by the separate `IncludeSpcMcd` flag (independent of
 `IncludeSpcOutlooks`), so you can enable or suppress each product type per platform.
@@ -643,9 +647,8 @@ wind, and hail probability for the day.
 
 - **Locations monitored** are derived from the same `Location.Zones` (or `Location.Counties` if
   `Zones` is empty) already configured for warning geo-filtering — there is no separate
-  location list to maintain. Each zone/county's polygon is fetched once from the NWS zone API
-  and reduced to its area centroid (geometric center); that point is what gets checked against
-  the SPC outlook polygons. Resolution happens once at startup and is cached for the life of the
+  location list to maintain. Each zone/county's polygon is fetched once from the NWS zone API.
+  Resolution happens once at startup and is cached for the life of the
   process — restart the bot after changing `Zones`/`Counties` for SPC monitoring to pick up
   the change.
 - **Categorical risk** (`TSTM` / `MRGL` / `SLGT` / `ENH` / `MDT` / `HIGH`) is checked
@@ -706,9 +709,12 @@ wind, and hail probability for the day.
   offices, whose IEM-side codes use an ICAO prefix (e.g. `PAFC`) that doesn't match the plain CWA
   id the NWS API returns (e.g. `AFC`).
 
-> **Caveat:** Because each location is reduced to a single centroid point, a location very near
-> the edge of an outlook risk area may not perfectly reflect that polygon's true boundary —
-> especially for large, oddly-shaped, or multi-part (e.g. coastal) zones/counties.
+- **Area matching (`MonitoredLocation.IsIn`)** — with `AreaMatch` at `Overlap`, a risk area counts
+  when any part of a zone/county is inside it; sharing only a border doesn't. `Center` checks just the
+  center point, as the bot did before the setting existed. Replaying June 2026 over Minnesota's 87
+  counties, center matching missed about 1 in 5 county outlooks with 5%+ tornado risk and 1 in 3
+  county/MCD matches. The cost is an occasional post for a risk area that only clips a corner. The
+  other feeds (ERO, PWPF, WSSI, CPC) still use the center point.
 
 ### Quiet Telegram updates
 
@@ -754,9 +760,9 @@ products issued by the Storm Prediction Center that highlight areas of developin
 ongoing severe weather potential, often ahead of or alongside active tornado/severe
 thunderstorm watches.
 
-- **Area matching** uses the same zone/county centroids already resolved for SPC Outlook
-  monitoring. When an active MCD's polygon (from its LAT…LON block) contains at least one
-  centroid, the MCD is posted.
+- **Area matching** works as it does for SPC Outlooks, controlled by `SpcMcd.AreaMatch`: by default
+  an active MCD is posted when its polygon (from its LAT…LON block) overlaps any monitored
+  zone/county.
 - **Active detection** is based on the "Valid DDHHMM Z – DDHHMM Z" line in the product
   text. Only MCDs currently within their valid window are posted.
 - **Data source** — MCDs arrive via the NWS products API (`/products?type=SWO` from KWNS).
@@ -859,7 +865,7 @@ outlook is low-confidence enough that it produced noisy, low-value alerts in pra
 - **Details link** — each post links to WPC's own interactive ERO page
   (`https://www.wpc.ncep.noaa.gov/qpf/ero.php?opt=curr&day={day}`).
 
-> **Caveat:** Same as SPC Outlook — each location is reduced to a single centroid point, so a
+> **Caveat:** Each location is reduced to a single centroid point, so a
 > location very near the edge of a risk area may not perfectly reflect that polygon's true
 > boundary.
 
@@ -944,7 +950,7 @@ product, which is why they're not the data source here). Day 3 is intentionally 
   triggering threshold (`.../pwpf/wwd_accum_probs.php?fpd=24&ptype=snow&amt=4&day=1`).
 - **Alaska/Hawaii** are not covered — the PWPF grid is CONUS-only.
 
-> **Caveat:** Same as SPC Outlook/ERO — each location is reduced to a single centroid point, so a
+> **Caveat:** Same as ERO — each location is reduced to a single centroid point, so a
 > location straddling a contour may not perfectly reflect the polygon boundary. WPC's own KML
 > notes that a contour nested *inside* a higher one means "less than" rather than "more than";
 > that inversion is rare and is ignored (the higher enclosing level wins).
@@ -1013,7 +1019,7 @@ Extreme.
 - **Details link** — `https://www.wpc.ncep.noaa.gov/wwd/wssi/wssi.php?id={WFO}`.
 - **Alaska/Hawaii** are not covered — WSSI is CONUS-only.
 
-> **Caveat:** Same as SPC Outlook/ERO/PWPF — each location is reduced to a single centroid point.
+> **Caveat:** Same as ERO/PWPF — each location is reduced to a single centroid point.
 
 ### Filtering WSSI posts per platform
 

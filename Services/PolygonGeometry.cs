@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using NetTopologySuite.Geometries;
+using NetTopologySuite.Geometries.Utilities;
 using NetTopologySuite.IO.Converters;
 
 namespace NwsAlertBot.Services;
@@ -68,6 +69,20 @@ internal static class PolygonGeometry
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Parses a GeoJSON Polygon/MultiPolygon for overlap tests, or null for anything else (SPC's empty
+    /// "no risk" feature is a GeometryCollection).
+    /// </summary>
+    internal static Geometry? ParseArea(string geometryJson) =>
+        Parse(geometryJson) is { } g and (Polygon or MultiPolygon) ? Repair(g) : null;
+
+    /// <summary>Fixes self-crossing outlines, which overlap tests would otherwise reject. Returns the input if it can't be fixed.</summary>
+    internal static Geometry Repair(Geometry geometry)
+    {
+        try { return geometry.IsValid ? geometry : GeometryFixer.Fix(geometry); }
+        catch { return geometry; }
     }
 
     internal static string ToGeoJson(Geometry geometry) => JsonSerializer.Serialize(geometry, JsonOptions);

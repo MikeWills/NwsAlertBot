@@ -32,10 +32,24 @@ public static class ConfigReport
 
     public static List<string> SpcWarnings(SpcSettings spc)
     {
-        var valid = Services.SpcOutlookHistory.Categories;
-        if (string.IsNullOrWhiteSpace(spc.MinRisk) || valid.Contains(spc.MinRisk.Trim(), StringComparer.OrdinalIgnoreCase))
-            return new();
-        return new() { $"Spc.MinRisk \"{spc.MinRisk}\" is unknown (valid: {string.Join(", ", valid)}); no minimum is applied." };
+        var warnings = new List<string>();
+        AddChoiceWarning(warnings, "Spc.MinRisk", spc.MinRisk, Services.SpcOutlookHistory.Categories, "no minimum is applied");
+        AddChoiceWarning(warnings, "Spc.AreaMatch", spc.AreaMatch, Services.MonitoredLocation.AreaMatchModes, "using Overlap");
+        return warnings;
+    }
+
+    public static List<string> SpcMcdWarnings(SpcMcdSettings mcd)
+    {
+        var warnings = new List<string>();
+        AddChoiceWarning(warnings, "SpcMcd.AreaMatch", mcd.AreaMatch, Services.MonitoredLocation.AreaMatchModes, "using Overlap");
+        return warnings;
+    }
+
+    /// <summary>For a setting that takes one value from a list; blank means the default, so it isn't flagged.</summary>
+    private static void AddChoiceWarning(List<string> warnings, string setting, string? value, string[] valid, string effect)
+    {
+        if (string.IsNullOrWhiteSpace(value) || valid.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase)) return;
+        warnings.Add($"{setting} \"{value}\" is unknown (valid: {string.Join(", ", valid)}); {effect}.");
     }
 
     public static List<string> PlatformWarnings(PlatformInfo platform)

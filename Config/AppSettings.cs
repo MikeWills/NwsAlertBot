@@ -788,6 +788,12 @@ public class SpcSettings
     /// its category is below MinRisk. SPC uses 2, 5, 10, 15, 30, 45 and 60. 0 = off.
     /// </summary>
     public int TornadoFocusPercent { get; set; } = 5;
+
+    /// <summary>
+    /// When a risk area counts as covering a zone/county: "Overlap" (default) if any part of it does,
+    /// "Center" only if the center point is inside.
+    /// </summary>
+    public string AreaMatch { get; set; } = "Overlap";
 }
 
 public class SpcMcdSettings
@@ -795,7 +801,7 @@ public class SpcMcdSettings
     /// <summary>
     /// Whether to monitor SPC Mesoscale Discussions (MCDs) for the monitored area.
     /// When enabled, each poll cycle checks for active MCDs whose polygon covers at
-    /// least one configured zone/county centroid and posts them to enabled platforms.
+    /// least one configured zone/county and posts them to enabled platforms.
     /// Per-platform delivery is controlled by IncludeSpcMcd on each platform's settings
     /// (independent of IncludeSpcOutlooks). Each new MCD also triggers expedited polling
     /// the same as severe/extreme NWS alerts.
@@ -808,6 +814,12 @@ public class SpcMcdSettings
     /// Default 300 (5 min) — matches the regular poll interval.
     /// </summary>
     public int CheckIntervalSeconds { get; set; } = 300;
+
+    /// <summary>
+    /// When a risk area counts as covering a zone/county: "Overlap" (default) if any part of it does,
+    /// "Center" only if the center point is inside.
+    /// </summary>
+    public string AreaMatch { get; set; } = "Overlap";
 }
 
 public class HwoSettings
