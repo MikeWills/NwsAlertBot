@@ -95,6 +95,9 @@ public class NwsAlert
     /// <summary>Time zone used to format Valid/Expires on SPC outlook posts. Set from Spc.TimeZone config.</summary>
     public TimeZoneInfo? DisplayTimeZone { get; set; }
 
+    /// <summary>The product's own name for the glance layout's credit line (e.g. "SPC Mesoscale Discussion 1405"). Null uses Event.</summary>
+    public string? ProductName { get; set; }
+
     /// <summary>SPC outlook only: tornado risk is at or above Spc.TornadoFocusPercent, unknown, or rising.</summary>
     public bool IsHighlighted { get; set; }
 
@@ -112,7 +115,7 @@ public class NwsAlert
     /// True for posts whose Headline is written to be the whole answer in a phone notification, with
     /// Instruction as short supporting text. Platforms with a title show Headline there.
     /// </summary>
-    public bool IsGlance => IsSpcOutlook;
+    public bool IsGlance => IsSpcOutlook || IsSpcMcd;
 
     /// <summary>
     /// Formats a social media post. Truncates to fit within the given character limit.
@@ -195,7 +198,7 @@ public class NwsAlert
             }
         }
 
-        // Append the details link, unless SPC Outlook/MCD/ERO already baked it into Instruction.
+        // Append the details link, unless ERO/PWPF already baked it into Instruction.
         if (!string.IsNullOrWhiteSpace(DetailsUrl) && !body.Contains(DetailsUrl, StringComparison.Ordinal))
         {
             string withDetails = body + $"\n\nDetails: {DetailsUrl}";
@@ -233,7 +236,7 @@ public class NwsAlert
                 ? $"Valid {Local(from)} to {Local(until)}"
                 : $"Until {Local(until)}");
         Append("\n\n", DetailsUrl);
-        Append("\n\n", $"{Event}, issued {Local(Sent)}");
+        Append("\n\n", $"{ProductName ?? Event}, issued {Local(Sent)}");
         if (IsSpcOutlook)
             Append("\n", "Images generated via Iowa State University (https://mesonet.agron.iastate.edu/)");
 

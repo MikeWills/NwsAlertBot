@@ -785,7 +785,8 @@ public class SpcSettings
 
     /// <summary>
     /// The tornado probability (percent) that matters to you. An outlook at or above it posts even when
-    /// its category is below MinRisk. SPC uses 2, 5, 10, 15, 30, 45 and 60. 0 = off.
+    /// its category is below MinRisk, carries the tornado map instead of the category map, and sounds
+    /// when Telegram.QuietUpdates is on. SPC uses 2, 5, 10, 15, 30, 45 and 60. 0 = off.
     /// </summary>
     public int TornadoFocusPercent { get; set; } = 5;
 

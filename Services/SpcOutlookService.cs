@@ -199,7 +199,7 @@ public class SpcOutlookService
             switch (decision.Action)
             {
                 case SpcOutlookHistory.Action.Post:
-                    var alert = BuildAlert(risk, _timeZone, decision.Previous?.Risk)!;
+                    var alert = BuildAlert(risk, _timeZone, decision.Previous?.Risk, _settings.TornadoFocusPercent)!;
                     alert.IsHighlighted = IsHighlighted(risk, decision.Previous?.Risk, _settings);
                     return alert;
                 case SpcOutlookHistory.Action.Dropped:
@@ -408,7 +408,7 @@ public class SpcOutlookService
     /// chance and category in the headline (with what they were in the previous outlook for the same
     /// day, if they changed), everything else on one line under it.
     /// </summary>
-    internal static NwsAlert? BuildAlert(OutlookRisk risk, TimeZoneInfo timeZone, OutlookRisk? previous = null)
+    internal static NwsAlert? BuildAlert(OutlookRisk risk, TimeZoneInfo timeZone, OutlookRisk? previous = null, int tornadoFocusPercent = 0)
     {
         if (risk.Id == null || risk.Label == null) return null;
 
@@ -424,6 +424,9 @@ public class SpcOutlookService
 
         var alert = NewAlert(risk, timeZone);
         alert.Severity    = SeverityFor(risk.Label);
+        // At the focus the question is where the tornado risk is, not where the category is.
+        if (tornadoFocusPercent > 0 && Math.Round((risk.Tornado.Probability ?? 0) * 100) >= tornadoFocusPercent)
+            alert.MapImageUrl = BuildOutlookImageUrl(risk.Day, risk.Wfo, risk.State, "tornado");
         alert.Headline    = headline;
         alert.Instruction = HazardLine(risk, leadWithTornado);
         return alert;
@@ -479,18 +482,18 @@ public class SpcOutlookService
     };
 
     /// <summary>
-    /// Builds an IEM Mesonet auto-plot URL showing the categorical outlook for the location's
+    /// Builds an IEM Mesonet auto-plot URL showing the categorical (or "tornado") outlook for the location's
     /// WFO/state, e.g. https://mesonet.agron.iastate.edu/plotting/auto/plot/220/which:1C::...
     /// Returns null if the WFO or state couldn't be resolved (e.g. some Alaska/Pacific/Caribbean
     /// offices use ICAO-prefixed codes on IEM's side that don't match the NWS API's plain CWA id).
     /// No API key required. Plot docs: https://mesonet.agron.iastate.edu/plotting/auto/?q=220
     /// </summary>
-    private static string? BuildOutlookImageUrl(int day, string? wfo, string? state)
+    private static string? BuildOutlookImageUrl(int day, string? wfo, string? state, string category = "categorical")
     {
         if (string.IsNullOrEmpty(wfo) || string.IsNullOrEmpty(state)) return null;
 
         return "https://mesonet.agron.iastate.edu/plotting/auto/plot/220/" +
-               $"which:{day}C::cat:categorical::t:cwa::network:WFO::wfo:{wfo}::csector:{state}::_r:t::dpi:100.png";
+               $"which:{day}C::cat:{category}::t:cwa::network:WFO::wfo:{wfo}::csector:{state}::_r:t::dpi:100.png";
     }
 
 }
