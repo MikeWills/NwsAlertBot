@@ -12,7 +12,7 @@ public class SpcOutlookServiceTests
     // Square covering lon/lat 0-10; the monitored point sits inside it.
     private const string Square = """{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]}""";
     private const string Empty = """{"type":"GeometryCollection","geometries":[]}""";
-    private static readonly List<SpcOutlookService.MonitoredLocation> Inside = [new("TSC001", 5, 5, "TST", "TS")];
+    private static readonly List<MonitoredLocation> Inside = [new("TSC001", 5, 5, "TST", "TS")];
 
     private static JsonDocument Layer(string issue, params (int Dn, string Label, string Label2, string Geometry)[] features)
     {

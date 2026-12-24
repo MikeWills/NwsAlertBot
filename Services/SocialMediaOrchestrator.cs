@@ -390,7 +390,8 @@ public class SocialMediaOrchestrator
             _logger.LogInformation("Config: {Line}", line);
         foreach (var warning in platforms.SelectMany(ConfigReport.PlatformWarnings)
                      .Concat(ConfigReport.FeedWarnings(feeds, platforms))
-                     .Concat(_spc.ConfigWarnings))
+                     .Concat(_spc.ConfigWarnings)
+                     .Concat(_spcMcd.ConfigWarnings))
             _logger.LogWarning("Config: {Warning}", warning);
     }
 

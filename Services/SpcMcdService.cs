@@ -12,7 +12,7 @@ namespace NwsAlertBot.Services;
 
 /// <summary>
 /// Polls the NWS products API for SPC Mesoscale Discussions (MCDs) and checks
-/// each active MCD polygon against the monitored area's zone centroids. Produces
+/// each active MCD polygon against the monitored zones/counties. Produces
 /// a synthetic NwsAlert for each MCD that is currently active and covers at least
 /// one monitored location.
 ///
@@ -31,7 +31,7 @@ public class SpcMcdService
     private readonly ILogger<SpcMcdService> _logger;
     private readonly TimeZoneInfo _timeZone;
 
-    private List<(double Lat, double Lon)>? _locations;
+    private List<MonitoredLocation>? _locations;
     private DateTimeOffset _lastCheckedUtc = DateTimeOffset.MinValue;
     // ConcurrentDictionary used as a thread-safe set — Task.WhenAll writes concurrently.
     private readonly ConcurrentDictionary<string, byte> _checkedUuids = new(StringComparer.OrdinalIgnoreCase);
@@ -48,6 +48,9 @@ public class SpcMcdService
         @"Concerning\.\.\.(.*?)(?=\n\nValid|\nValid)", RegexOptions.Compiled | RegexOptions.Singleline);
 
     public bool IsEnabled => _settings.Enabled;
+
+    /// <summary>Settings that can't work, for the startup log. Empty while the feed is off.</summary>
+    public List<string> ConfigWarnings => IsEnabled ? ConfigReport.SpcMcdWarnings(_settings) : new();
 
     public SpcMcdService(
         HttpClient http,
@@ -81,7 +84,7 @@ public class SpcMcdService
 
     /// <summary>
     /// Returns synthetic alerts for any active SPC Mesoscale Discussion whose polygon
-    /// covers at least one monitored zone/county centroid. Returns an empty list when
+    /// covers at least one monitored zone/county (see SpcMcd.AreaMatch). Returns an empty list when
     /// called before CheckIntervalSeconds has elapsed since the last check.
     /// </summary>
     public async Task<List<NwsAlert>> GetMcdAlertsAsync()
@@ -125,7 +128,7 @@ public class SpcMcdService
 
     private async Task<NwsAlert?> FetchAndProcessAsync(
         string uuid,
-        List<(double Lat, double Lon)> locations)
+        List<MonitoredLocation> locations)
     {
         try
         {
@@ -149,7 +152,8 @@ public class SpcMcdService
             var polygon = ParseLatLon(text);
             if (polygon == null || polygon.Count < 3) return null;
 
-            if (!locations.Any(loc => PointInPolygon(polygon, loc.Lon, loc.Lat))) return null;
+            var area = ToPolygon(polygon);
+            if (!locations.Any(loc => loc.IsIn(area))) return null;
 
             _logger.LogInformation("SpcMcd: MCD #{Num} covers monitored area (expires {Expire:HH:mm}Z).",
                 mcdNum.Value, expireUtc.Value);
@@ -226,12 +230,12 @@ public class SpcMcdService
         }
     }
 
-    private async Task<List<(double Lat, double Lon)>> EnsureLocationsAsync()
+    private async Task<List<MonitoredLocation>> EnsureLocationsAsync()
     {
         if (_locations != null) return _locations;
 
         var codes = _location.Zones.Concat(_location.Counties).ToList();
-        var resolved = new List<(double, double)>();
+        var resolved = new List<MonitoredLocation>();
 
         foreach (var code in codes)
         {
@@ -241,13 +245,13 @@ public class SpcMcdService
                 _logger.LogWarning("SpcMcd: Could not resolve geometry for {Code}; skipping.", code);
                 continue;
             }
-            var c = PolygonGeometry.ComputeCentroid(info.Geometry);
-            if (c == null)
+            var location = MonitoredLocation.Create(code, info, _settings.AreaMatch);
+            if (location == null)
             {
-                _logger.LogWarning("SpcMcd: Could not compute centroid for {Code}; skipping.", code);
+                _logger.LogWarning("SpcMcd: No usable polygon for {Code}; skipping.", code);
                 continue;
             }
-            resolved.Add((c.Value.Lat, c.Value.Lon));
+            resolved.Add(location);
         }
 
         // Cache even when empty — avoids repeated zone API calls on every poll if config is wrong.
@@ -337,20 +341,6 @@ public class SpcMcdService
         return polygon.Count >= 3 ? polygon : null;
     }
 
-    private static bool PointInPolygon(List<(double Lat, double Lon)> polygon, double lon, double lat)
-    {
-        bool inside = false;
-        int n = polygon.Count;
-        for (int i = 0, j = n - 1; i < n; j = i++)
-        {
-            double yi = polygon[i].Lat, xi = polygon[i].Lon;
-            double yj = polygon[j].Lat, xj = polygon[j].Lon;
-            if ((yi > lat) != (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi)
-                inside = !inside;
-        }
-        return inside;
-    }
-
     /// <summary>
     /// How long a new MCD is held while SPC's graphic returns 404. SPC can publish the text
     /// before the image, and the HTTP resilience handler doesn't retry a 404.
@@ -367,14 +357,22 @@ public class SpcMcdService
         && now - firstSeen < ImageWaitLimit
         && (expires == null || now < expires.Value);
 
+    private static Polygon ToRawPolygon(List<(double Lat, double Lon)> points)
+    {
+        var coords = points.Select(p => new Coordinate(p.Lon, p.Lat)).ToList();
+        if (!coords[0].Equals2D(coords[^1])) coords.Add(coords[0].Copy());
+        return new GeometryFactory().CreatePolygon(coords.ToArray());
+    }
+
+    /// <summary>The MCD outline ready for overlap tests (self-crossings repaired).</summary>
+    internal static Geometry ToPolygon(List<(double Lat, double Lon)> points) => PolygonGeometry.Repair(ToRawPolygon(points));
+
     /// <summary>GeoJSON Polygon for the MCD outline (ring closed if needed), or null if it can't be built.</summary>
     internal static string? ToGeoJson(List<(double Lat, double Lon)> polygon)
     {
         try
         {
-            var coords = polygon.Select(p => new Coordinate(p.Lon, p.Lat)).ToList();
-            if (!coords[0].Equals2D(coords[^1])) coords.Add(coords[0].Copy());
-            return PolygonGeometry.ToGeoJson(new GeometryFactory().CreatePolygon(coords.ToArray()));
+            return PolygonGeometry.ToGeoJson(ToRawPolygon(polygon));
         }
         catch
         {
