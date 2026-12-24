@@ -47,6 +47,11 @@ public class SpcMcdService
     private static readonly Regex ConcerningRegex = new(
         @"Concerning\.\.\.(.*?)(?=\n\nValid|\nValid)", RegexOptions.Compiled | RegexOptions.Singleline);
 
+    private static readonly Regex WatchProbabilityRegex = new(
+        @"Probability of Watch Issuance\.\.\.\s*(\d+)\s*percent", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex PeakRegex = new(
+        @"MOST PROBABLE PEAK (TORNADO INTENSITY|WIND GUST|HAIL SIZE)\.\.\.[ \t]*([^\r\n]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     public bool IsEnabled => _settings.Enabled;
 
     /// <summary>Settings that can't work, for the startup log. Empty while the feed is off.</summary>
@@ -389,27 +394,40 @@ public class SpcMcdService
 
         string areas = areasMatch.Success
             ? Collapse(areasMatch.Groups[1].Value)
-            : "Monitored Area";
-        string concerning = concerningMatch.Success
-            ? Collapse(concerningMatch.Groups[1].Value)
             : "";
+        string concerning = concerningMatch.Success
+            ? Collapse(concerningMatch.Groups[1].Value).TrimEnd('.', ' ').Replace("...", ", ")
+            : "";
+        string productName = $"SPC Mesoscale Discussion {mcdNum}";
 
-        string headline = concerning.Length > 0
-            ? $"SPC MCD #{mcdNum} — {concerning}"
-            : $"SPC Mesoscale Discussion #{mcdNum}";
+        // "UP TO 90 MPH" -> "up to 90 mph"
+        var peaks = PeakRegex.Matches(text)
+            .GroupBy(m => m.Groups[1].Value.ToUpperInvariant())
+            .ToDictionary(g => g.Key, g => g.First().Groups[2].Value.Trim().ToLowerInvariant());
+
+        // The chance of a new watch when SPC gives one; otherwise the topic, which names any watch in effect.
+        var watch = WatchProbabilityRegex.Match(text);
+        string lead = watch.Success ? $"Watch chance {watch.Groups[1].Value}%"
+            : concerning.Length > 0 ? concerning
+            : productName;
+        string headline = "MCD: " + lead +
+            (peaks.TryGetValue("TORNADO INTENSITY", out var tornado) ? $", Peak tornado {tornado}" : "");
+
+        var details = new List<string>();
+        if (watch.Success && concerning.Length > 0) details.Add(concerning);
+        if (peaks.TryGetValue("WIND GUST", out var wind)) details.Add($"Wind {wind}");
+        if (peaks.TryGetValue("HAIL SIZE", out var hail)) details.Add($"Hail {hail}");
+        string instruction = string.Join("\n", new[] { string.Join(" | ", details), areas }.Where(s => s.Length > 0));
 
         string detailsUrl = $"https://www.spc.noaa.gov/products/md/{issueUtc.Year}/md{mcdNum:D4}.html";
-
-        // Instruction body: areas + SPC link. The concerning text is already in Headline.
-        string instruction = $"Areas affected: {areas}";
-        instruction += $"\n{detailsUrl}";
 
         return new NwsAlert
         {
             Id              = $"SPC-MCD-{issueUtc.Year}-{mcdNum}",
             Event           = "SPC Mesoscale Discussion",
             Headline        = headline,
-            AreaDesc        = areas,
+            ProductName     = productName,
+            AreaDesc        = areas.Length > 0 ? areas : "Monitored Area",
             Severity        = "Severe",
             Urgency         = "Future",
             Certainty       = "Possible",

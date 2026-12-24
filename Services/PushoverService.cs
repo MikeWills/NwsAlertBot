@@ -101,7 +101,7 @@ public class PushoverService
         if (expiresAt.HasValue) sb.AppendLine($"Until: {expiresAt.Value.ToLocalTime():ddd h:mm tt zzz}");
         if (!string.IsNullOrWhiteSpace(alert.Instruction)) { sb.AppendLine(); sb.Append(alert.Instruction); }
 
-        // Append the details link, unless SPC Outlook/MCD/ERO already baked it into Instruction.
+        // Append the details link, unless ERO/PWPF already baked it into Instruction.
         if (!string.IsNullOrWhiteSpace(alert.DetailsUrl) && !sb.ToString().Contains(alert.DetailsUrl, StringComparison.Ordinal))
         {
             sb.AppendLine();

@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Mesoscale discussion posts lead with watch chance and tornado strength.** The first line is now `MCD: Watch chance 40%, Peak tornado 85-110 mph` (or the watch already in effect), followed by wind, hail and the area. SPC outlook posts use the tornado map instead of the category map when the tornado chance is at or above `Spc.TornadoFocusPercent`.
+
 - **SPC outlooks and mesoscale discussions now count any overlap with your counties.** They used to check only each county's center point, so a risk area covering part of a county could be missed. Expect somewhat more posts. New `Spc.AreaMatch` and `SpcMcd.AreaMatch` (default `"Overlap"`); set either to `"Center"` for the old behavior. The other feeds are unchanged.
 
 - **Telegram can stay silent for routine posts.** New `Telegram.QuietUpdates` (default `false`) delivers routine outlook, HWO, rainfall, winter, Weather Story and CPC posts without a sound. Alerts issued by NWS always sound, as do mesoscale discussions, Extreme-severity posts, and outlooks whose tornado chance is rising, unknown, or at or above `Spc.TornadoFocusPercent`.

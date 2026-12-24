@@ -32,7 +32,7 @@ internal static class PlatformHelpers
         // Glance posts put the whole answer in the headline, so there is no generic prefix or area line.
         string header = alert.IsGlance ? alert.Headline : $"NWS ALERT: {alert.Event}";
 
-        // SPC MCD/Outlook embed the details link at the end of Instruction so platforms that
+        // Some feeds embed the details link at the end of Instruction so platforms that
         // only render Instruction (no separate DetailsUrl line) still show it. SMS appends the
         // link separately below, so strip a trailing duplicate here rather than showing it twice.
         string instruction = alert.Instruction;
