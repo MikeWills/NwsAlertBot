@@ -95,6 +95,19 @@ public class NwsAlert
     /// <summary>Time zone used to format Valid/Expires on SPC outlook posts. Set from Spc.TimeZone config.</summary>
     public TimeZoneInfo? DisplayTimeZone { get; set; }
 
+    /// <summary>SPC outlook only: tornado risk is at or above Spc.TornadoFocusPercent, unknown, or rising.</summary>
+    public bool IsHighlighted { get; set; }
+
+    /// <summary>
+    /// True for a post that can arrive without a sound. Only the bot's own feed posts qualify: anything
+    /// issued by NWS always sounds, so this can't silence a warning. Mesoscale discussions, highlighted
+    /// outlooks and Extreme-severity posts sound too, unless the post is announcing that the risk dropped.
+    /// </summary>
+    public bool IsRoutine =>
+        (IsSpcOutlook || IsHwo || IsEro || IsPwpf || IsWssi || IsWeatherStory || IsCpc)
+        && !IsHighlighted
+        && (MessageType == "Cancel" || !Severity.Equals("Extreme", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// True for posts whose Headline is written to be the whole answer in a phone notification, with
     /// Instruction as short supporting text. Platforms with a title show Headline there.

@@ -196,12 +196,17 @@ public class SpcOutlookService
             if (decision.Action == SpcOutlookHistory.Action.None && risk.Label != null)
                 _logger.LogInformation("Spc: Day {Day} outlook ({Label}) not posted: unchanged or below Spc.MinRisk.", day, risk.Label);
 
-            return decision.Action switch
+            switch (decision.Action)
             {
-                SpcOutlookHistory.Action.Post    => BuildAlert(risk, _timeZone, decision.Previous?.Risk),
-                SpcOutlookHistory.Action.Dropped => BuildDroppedAlert(risk, decision.Previous!.Risk, _timeZone),
-                _ => null,
-            };
+                case SpcOutlookHistory.Action.Post:
+                    var alert = BuildAlert(risk, _timeZone, decision.Previous?.Risk)!;
+                    alert.IsHighlighted = IsHighlighted(risk, decision.Previous?.Risk, _settings);
+                    return alert;
+                case SpcOutlookHistory.Action.Dropped:
+                    return BuildDroppedAlert(risk, decision.Previous!.Risk, _timeZone);
+                default:
+                    return null;
+            }
         }
         catch (Exception ex)
         {
@@ -357,6 +362,11 @@ public class SpcOutlookService
             DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var dt)
             ? dt : null;
     }
+
+    /// <summary>True when the tornado risk is worth interrupting someone for: at or above the focus, or higher than last time.</summary>
+    internal static bool IsHighlighted(OutlookRisk risk, OutlookRisk? previous, SpcSettings settings) =>
+        SpcOutlookHistory.MeetsTornadoFocus(risk, settings) ||
+        (previous is { Tornado.Available: true } && (risk.Tornado.Probability ?? 0) > (previous.Tornado.Probability ?? 0));
 
     internal static string SeverityFor(string? label) => label switch
     {

@@ -818,6 +818,10 @@ Uses the same Meta Developer app as Facebook.
     (if public) or its numeric `-100...` ID as `ChatId`
 - Set `BotToken` and `ChatId` in `appsettings.json`
 - Free, no rate limit concerns for typical alert volumes
+- Optional: set `"QuietUpdates": true` so routine posts (outlooks, forecasts) arrive without a sound.
+  NWS warnings and other NWS alerts, mesoscale discussions, and outlooks with a tornado chance at or
+  above `Spc.TornadoFocusPercent` still make one, so a sound means "look at this". If your phone or
+  the chat is muted, nothing makes a sound
 - API docs: https://core.telegram.org/bots/api
 
 ---

@@ -461,6 +461,7 @@ credentials. How to obtain each credential is in the README's
 | | `UserIds` | Discord user IDs to DM (Developer Mode → Copy User ID). Every listed user gets every alert | `[]` |
 | `Telegram` | `BotToken` | Token from @BotFather | `""` |
 | | `ChatId` | Destination chat: numeric ID for a private chat, or `@channelname` / `-100…` for a channel the bot administers | `""` |
+| | `QuietUpdates` | Send routine posts with Telegram's `disable_notification`, so they arrive without a sound. See [Quiet Telegram updates](#quiet-telegram-updates) | `false` |
 | `Pushover` | `ApiToken` | Application API token | `""` |
 | | `UserKey` | User or group key | `""` |
 | | `DefaultPriority` | `-2` silent, `-1` quiet, `0` normal, `1` high, `2` emergency | `1` |
@@ -497,7 +498,7 @@ credentials. How to obtain each credential is in the README's
 | `CheckIntervalSeconds` | Minimum seconds between SPC outlook checks | `1800` |
 | `SkipUnchanged` | Skip an outlook whose category, probabilities and CIGs match the last one for the same day | `false` |
 | `MinRisk` | Lowest category to post: `TSTM`, `MRGL`, `SLGT`, `ENH`, `MDT`, `HIGH`. Blank means no restriction; an unknown value is reported at startup and ignored | `""` |
-| `TornadoFocusPercent` | Tornado probability (percent) that posts even when the category is below `MinRisk`. `0` = off | `5` |
+| `TornadoFocusPercent` | Tornado probability (percent) that posts even when the category is below `MinRisk`, and sounds when `Telegram.QuietUpdates` is on. `0` = off | `5` |
 
 `SpcMcd` (see [SPC Mesoscale Discussion Monitoring](#spc-mesoscale-discussion-monitoring--how-it-works)):
 
@@ -708,6 +709,16 @@ wind, and hail probability for the day.
 > **Caveat:** Because each location is reduced to a single centroid point, a location very near
 > the edge of an outlook risk area may not perfectly reflect that polygon's true boundary —
 > especially for large, oddly-shaped, or multi-part (e.g. coastal) zones/counties.
+
+### Quiet Telegram updates
+
+With `Telegram.QuietUpdates` on, `NwsAlert.IsRoutine` decides which posts arrive without a sound. It
+is a list of what may be silent, not of what may sound, so a new or unexpected alert is audible:
+
+- **Silent:** SPC outlooks, HWO, ERO, PWPF, WSSI, Weather Story, CPC, and "Risk dropped" posts.
+- **Sounds:** everything issued by NWS (warnings, watches, advisories, statements, cancellations),
+  mesoscale discussions, any Extreme-severity post, and outlooks flagged `IsHighlighted`: tornado
+  chance at or above `Spc.TornadoFocusPercent`, higher than in the previous outlook, or unavailable.
 
 ### Filtering SPC outlook posts per platform
 

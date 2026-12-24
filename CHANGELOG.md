@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Telegram can stay silent for routine posts.** New `Telegram.QuietUpdates` (default `false`) delivers routine outlook, HWO, rainfall, winter, Weather Story and CPC posts without a sound. Alerts issued by NWS always sound, as do mesoscale discussions, Extreme-severity posts, and outlooks whose tornado chance is rising, unknown, or at or above `Spc.TornadoFocusPercent`.
+
 - **SPC outlooks can show what changed and skip what didn't.** Posts now show the change since the last outlook for the same day (`Tornado 5% (was 2%), Slight Risk (was Marginal)`), including when Day 2 becomes Day 1. New `Spc.SkipUnchanged` (default `false`) skips updates with the same numbers; `Spc.MinRisk` (default blank) sets the lowest category to post; `Spc.TornadoFocusPercent` (default `5`) always posts at or above that tornado chance. With either of the first two on, the risk going away is announced once. State is kept in `spc_outlook_state.json`. An unknown `MinRisk` is reported at startup.
 
 - **SPC outlook posts now put the answer in the notification.** The first line is the day, tornado chance and category (`TODAY: Tornado 5%, Slight Risk`), the second is CIG, wind and hail. Discord and Pushover use that line as the title, and SMS leads with it. Two fixes with it: a hazard file that failed to download was shown as "Tornado: < 2%" and is now retried on the next two polls, then shown as "unavailable"; and "Valid:" showed the issue time, which was wrong for Day 2. Post IDs are unchanged, so upgrading doesn't re-post. See docs/TECHNICAL.md "SPC Convective Outlook Monitoring".
