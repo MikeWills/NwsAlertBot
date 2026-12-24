@@ -35,6 +35,7 @@ dotnet test NwsAlertBot.Tests/NwsAlertBot.Tests.csproj
 - `posted_alerts.txt` — deduplication log; persists across restarts. Safe to delete to re-post all active alerts.
 - `confirmed_platforms.txt` — tracks which platforms have sent a startup confirmation. Delete to re-run confirmation on next startup.
 - `cpc_state.txt` — `CpcHazardsService`'s last-seen hazard areas, so it posts only on a change (see docs/TECHNICAL.md "CPC Day 8-14 Hazards Outlook"). Safe to delete; every active area then posts once more.
+- `spc_outlook_state.json` — `SpcOutlookHistory`'s last-seen outlook per day, for trends and `Spc.SkipUnchanged`. Safe to delete; the next outlook then has no trend.
 - `x_post_count.txt`, `twilio_sms_count.txt` — `RateLimitTracker` quota/cost-guard state (window start + count) for `XSettings.MaxPostsPerMonth`/`TwilioSettings.MaxSmsPerDay`. Safe to delete to reset the counter early.
 
 **Automated tests** (`NwsAlertBot.Tests/`, xunit): covers pure logic only — parsing (SPC MCD's

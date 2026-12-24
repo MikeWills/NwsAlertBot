@@ -484,7 +484,10 @@ credentials. How to obtain each credential is in the README's
 ```json
 "Spc": {
   "Enabled": false,
-  "CheckIntervalSeconds": 1800
+  "CheckIntervalSeconds": 1800,
+  "SkipUnchanged": false,
+  "MinRisk": "",
+  "TornadoFocusPercent": 5
 }
 ```
 
@@ -492,6 +495,9 @@ credentials. How to obtain each credential is in the README's
 |---|---|---|
 | `Enabled` | Whether to monitor SPC Day 1/Day 2 Convective Outlooks | `false` |
 | `CheckIntervalSeconds` | Minimum seconds between SPC outlook checks | `1800` |
+| `SkipUnchanged` | Skip an outlook whose category, probabilities and CIGs match the last one for the same day | `false` |
+| `MinRisk` | Lowest category to post: `TSTM`, `MRGL`, `SLGT`, `ENH`, `MDT`, `HIGH`. Blank means no restriction; an unknown value is reported at startup and ignored | `""` |
+| `TornadoFocusPercent` | Tornado probability (percent) that posts even when the category is below `MinRisk`. `0` = off | `5` |
 
 `SpcMcd` (see [SPC Mesoscale Discussion Monitoring](#spc-mesoscale-discussion-monitoring--how-it-works)):
 
@@ -666,10 +672,24 @@ wind, and hail probability for the day.
 - **Checked every `Spc.CheckIntervalSeconds`** (default 1800s = 30 min) — independent of
   `Polling.PollIntervalSeconds`, since SPC re-issues the Day 1 outlook ~5x/day and Day 2 ~2x/day;
   checking more often has no benefit.
-- **Re-alerts on every new SPC issuance**, not only on a category change — if a location stays
-  `SLGT` across three consecutive Day 1 re-issuances, you will get three separate notifications
-  that day. Deduplication keys off the SPC product's own issuance timestamp, reusing the same
+- **Re-alerts on every new SPC issuance by default**, not only on a category change — if a location
+  stays `SLGT` across three consecutive Day 1 re-issuances, you will get three separate notifications
+  that day. `Spc.SkipUnchanged` turns that off (see *Trend and skipping* below). Deduplication keys off the SPC product's own issuance timestamp, reusing the same
   `posted_alerts.txt` tracking file as NWS alerts.
+- **Trend and skipping** — `SpcOutlookHistory` keeps the last outlook seen for each day in
+  `spc_outlook_state.json`, keyed by the outlook's end time because that stays the same when Day 2
+  becomes Day 1. Rules worth knowing:
+  - The comparison is with the last outlook *seen*, including ones `MinRisk` kept from posting.
+  - Decreases post like increases. Falling to no risk or below `MinRisk` posts once as "Risk dropped
+    to …", but only when `SkipUnchanged` or `MinRisk` is set; otherwise it is silent, as before.
+    It carries the earlier outlook's severity so the same platforms receive it.
+  - An outlook older than the remembered one is ignored. From about 06Z to 07Z, SPC's Day 2 file
+    still holds yesterday's outlook for the day the new Day 1 covers.
+  - An `unavailable` hazard keeps its last known value, so it can't create a false trend.
+  - The file stores the monitored area and is discarded when that changes. Days are kept for a week
+    after they end. The file is written after posting, so a restart mid-post doesn't lose an outlook.
+  - In June 2026 outlooks replayed over Minnesota county groups, about two-thirds of posts were
+    unchanged and about half were `TSTM` only, which is why these settings exist.
 - **Delivery** goes through the exact same platform pipeline as NWS alerts — every enabled
   platform receives outlook posts, subject to that platform's existing `MinSeverity`/
   `EventTypes` filters (see [Filtering SPC outlook posts per platform](#filtering-spc-outlook-posts-per-platform)
