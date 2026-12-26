@@ -3,7 +3,7 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
-- **Discord can mention roles, so people choose what notifies them.** New `Discord.Servers` (default empty) pairs a webhook with role IDs for `Tornado`, `Warnings`, `Watches` and `All` (everything the bot posts). Each event mentions once, then again only if it spreads to a new area or its damage threat gets worse. Existing `WebhookUrls` setups are unchanged. Bad role IDs are reported at startup, and a leftover `YOUR_DISCORD_WEBHOOK_URL` placeholder is now ignored.
+- **Discord can tag roles, so people choose what notifies them.** New `Discord.Servers` (default empty) pairs a webhook with `Tags`: any alert name, `*` pattern or feed name mapped to a list of role IDs to mention. Anything not listed posts without a mention. Each event mentions once, then again only if it spreads to a new area or its damage threat gets worse. Existing `WebhookUrls` setups are unchanged. Bad role IDs are reported at startup, and a leftover `YOUR_DISCORD_WEBHOOK_URL` placeholder is now ignored.
 
 - **Mesoscale discussion posts lead with watch chance and tornado strength.** The first line is now `MCD: Watch chance 40%, Peak tornado 85-110 mph` (or the watch already in effect), followed by wind, hail and the area. SPC outlook posts use the tornado map instead of the category map when the tornado chance is at or above `Spc.TornadoFocusPercent`.
 

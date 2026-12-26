@@ -456,7 +456,7 @@ credentials. How to obtain each credential is in the README's
 | `Mastodon` | `InstanceUrl` | Base URL of your instance, e.g. `https://mastodon.social` | `""` |
 | | `AccessToken` | Bearer token with `write:statuses` (and `write:media` for images) | `""` |
 | `Discord` | `WebhookUrls` | One or more webhook URLs; each posts to its own channel | `[]` |
-| | `Servers` | Webhooks that also mention roles: `WebhookUrl` plus `Roles` (`Tornado`, `Warnings`, `Watches`, `All`), each a role ID or blank for no mention. A URL also in `WebhookUrls` posts once, with its roles. See [Discord role mentions](#discord-role-mentions) | `[]` |
+| | `Servers` | Webhooks that also mention roles: `WebhookUrl` plus `Tags`, a map of alert name, `*` pattern or feed name to a list of role IDs. Not listed or blank = no mention. A URL also in `WebhookUrls` posts once, with its tags. See [Discord role mentions](#discord-role-mentions) | `[]` |
 | | `Username` | Optional display name override for webhook posts; empty uses the webhook's own name | `""` |
 | `DiscordDm` | `BotToken` | Bot token from the Discord Developer Portal | `""` |
 | | `UserIds` | Discord user IDs to DM (Developer Mode → Copy User ID). Every listed user gets every alert | `[]` |
@@ -724,9 +724,10 @@ wind, and hail probability for the day.
 inside an embed don't notify anyone. `allowed_mentions` lists only the configured role IDs, so alert
 text can never mention anyone else. Role IDs belong to one server, so they are set per webhook.
 
-- **Which roles:** by event name. `Tornado Warning` and `Tornado Watch` get `Tornado`; anything ending
-  in `Warning` gets `Warnings`; anything ending in `Watch` gets `Watches`; everything gets `All`. An
-  alert can match several roles. Advisories, statements and the bot's own feeds match only `All`.
+- **Which roles:** `Servers[].Tags` maps an alert type to a list of role IDs. A key
+  matches the whole event name, ignoring case, with `*` for any text, or a feed's name as used in the
+  `Include*` settings (`SpcOutlooks`, `SpcMcd`, ...). Every matching key applies, without repeats.
+  New NWS event types need no code. A new feed needs one line in `DiscordService.FeedName`.
 - **When:** the first post of a VTEC event, an area expansion (`EXA`/`EXB`), or a worse damage tag
   (none, then `CONSIDERABLE`, then `DESTRUCTIVE`/`CATASTROPHIC`). Never for `CAN`, `EXP`, `UPG` or a
   cancellation. A watch upgraded to a warning is a new event. Posts without VTEC, including

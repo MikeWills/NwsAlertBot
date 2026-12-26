@@ -56,14 +56,18 @@ public static class ConfigReport
             string name = $"Discord.Servers[{i}]";
             if (string.IsNullOrWhiteSpace(server.WebhookUrl))
                 warnings.Add($"{name} has no WebhookUrl, so it is skipped.");
-            foreach (var (role, id) in new[] { ("Tornado", server.Roles.Tornado), ("Warnings", server.Roles.Warnings), ("Watches", server.Roles.Watches), ("All", server.Roles.All) })
-                if (!string.IsNullOrWhiteSpace(id) && !IsDiscordId(id))
-                    warnings.Add($"{name}.Roles.{role} \"{id}\" is not a role ID (digits only); that role is never mentioned.");
+            foreach (var (type, ids) in server.Tags)
+            {
+                if (ids.All(string.IsNullOrWhiteSpace))
+                    warnings.Add($"{name}.Tags \"{type}\" has no role IDs, so it mentions nobody. IDs go in a list: [\"123\"].");
+                foreach (var id in ids.Where(id => !string.IsNullOrWhiteSpace(id) && !IsDiscordId(id.Trim())))
+                    warnings.Add($"{name}.Tags \"{type}\" has \"{id}\", which is not a role ID (digits only); it is never mentioned.");
+            }
         }
         return warnings;
     }
 
-    public static bool IsDiscordId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Trim().All(char.IsAsciiDigit);
+    public static bool IsDiscordId(string id) => id.Length > 0 && id.All(char.IsAsciiDigit);
 
     /// <summary>For a setting that takes one value from a list; blank means the default, so it isn't flagged.</summary>
     private static void AddChoiceWarning(List<string> warnings, string setting, string? value, string[] valid, string effect)

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using NwsAlertBot.Config;
 using NwsAlertBot.Models;
@@ -12,7 +13,7 @@ public class DiscordRoleMentionTests
     private const string UrlA = "https://discord.com/api/webhooks/1/a";
     private const string UrlB = "https://discord.com/api/webhooks/2/b";
 
-    private static readonly DiscordRoleSettings Roles = new() { Tornado = "11", Warnings = "22", Watches = "33" };
+    private static readonly Dictionary<string, List<string>> Tags = new() { ["Tornado *"] = ["11"], ["* Warning"] = ["22"], ["* Watch"] = ["33"] };
 
     private static NwsAlert Alert(string evt = "Tornado Warning", string action = "NEW", string messageType = "Alert",
         int etn = 5, string? threat = null, string phenomena = "TO", string significance = "W") => new()
@@ -41,44 +42,78 @@ public class DiscordRoleMentionTests
 
     private static DiscordService Service(Capture capture, DiscordSettings? settings = null) =>
         new(new HttpClient(capture),
-            settings ?? new DiscordSettings { Enabled = true, Servers = [new() { WebhookUrl = UrlA, Roles = Roles }] },
+            settings ?? new DiscordSettings { Enabled = true, Servers = [new() { WebhookUrl = UrlA, Tags = Tags }] },
             NullLogger<DiscordService>.Instance);
+
+    private static string Ids(NwsAlert alert, Dictionary<string, List<string>> tags) =>
+        string.Join(",", DiscordService.RoleIdsFor(alert, tags));
 
     [Theory]
     [InlineData("Tornado Warning", "11,22")]
     [InlineData("Tornado Watch", "11,33")]
     [InlineData("Severe Thunderstorm Warning", "22")]
-    [InlineData("Severe Thunderstorm Watch", "33")]
-    [InlineData("Wind Advisory", "")]
-    [InlineData("Special Weather Statement", "")]
-    [InlineData("SPC Day 1 Convective Outlook", "")]
-    public void RolesFollowTheEventName(string evt, string expected)
-        => Assert.Equal(expected, string.Join(",", DiscordService.RoleIdsFor(evt, Roles)));
+    [InlineData("Wind Advisory", "")] // not listed, so no tag
+    public void EveryMatchingTagApplies(string evt, string expected)
+        => Assert.Equal(expected, Ids(new() { Event = evt }, Tags));
 
     [Theory]
-    [InlineData("Tornado Warning", "11,22,44")]
-    [InlineData("Wind Advisory", "44")]
-    [InlineData("SPC Day 1 Convective Outlook", "44")]
-    public void AllMatchesEveryEvent(string evt, string expected)
-        => Assert.Equal(expected, string.Join(",", DiscordService.RoleIdsFor(evt,
-            new() { Tornado = "11", Warnings = "22", Watches = "33", All = "44" })));
+    [InlineData("Tornado Warning", true)]
+    [InlineData("tornado warning", true)]
+    [InlineData("Tornado", false)] // a name without * must match in full
+    [InlineData("*", true)]
+    [InlineData("*Warning", true)]
+    [InlineData("* Watch", false)]
+    [InlineData("Torn.do Warning", false)] // only * is special
+    public void TagNamesMatchTheEventName(string name, bool matches)
+        => Assert.Equal(matches ? "1" : "", Ids(new() { Event = "Tornado Warning" }, new() { [name] = ["1"] }));
+
+    [Fact]
+    public void FeedsMatchByTheirIncludeName()
+    {
+        void Check(string name, NwsAlert alert)
+        {
+            alert.Event = "whatever";
+            Assert.Equal("1", Ids(alert, new() { [name] = ["1"] }));
+        }
+        Check("SpcOutlooks", new() { IsSpcOutlook = true });
+        Check("SpcMcd", new() { IsSpcMcd = true });
+        Check("Hwo", new() { IsHwo = true });
+        Check("Ero", new() { IsEro = true });
+        Check("Pwpf", new() { IsPwpf = true });
+        Check("Wssi", new() { IsWssi = true });
+        Check("WeatherStory", new() { IsWeatherStory = true });
+        Check("Cpc", new() { IsCpc = true });
+    }
+
+    [Fact]
+    public void ATagCanBeSeveralRoles_WithoutRepeatsBlanksOrBadIds()
+        => Assert.Equal("22,44", Ids(new() { Event = "Tornado Warning" },
+            new() { ["Tornado Warning"] = [" 22 ", "44"], ["* Warning"] = ["22"], ["Tornado *"] = [], ["*"] = ["@Alerts", ""] }));
+
+    [Fact]
+    public void TagsLoadFromTheConfigFile()
+    {
+        using var json = new MemoryStream("""{"Discord":{"Servers":[{"WebhookUrl":"u","Tags":{"* Warning":["22","44"],"SpcMcd":"33"}}]}}"""u8.ToArray());
+        var discord = new ConfigurationBuilder().AddJsonStream(json).Build().GetSection("Discord").Get<DiscordSettings>()!;
+        Assert.Equal(["22", "44"], discord.Servers[0].Tags["* Warning"]);
+
+        // Without the brackets .NET loads an empty list, so say so instead of never mentioning.
+        discord.Enabled = true;
+        Assert.Contains("SpcMcd", Assert.Single(ConfigReport.DiscordWarnings(discord)));
+    }
 
     [Theory]
     [InlineData("", true)]        // the bot's own feeds leave it blank on a new post
     [InlineData("Update", false)]
     [InlineData("Cancel", false)] // e.g. "Risk dropped"
-    public async Task AllMentionsForNewFeedPostsOnly(string messageType, bool pings)
+    public async Task FeedPostsMentionOnlyWhenNew(string messageType, bool pings)
     {
         var capture = new Capture();
-        var settings = new DiscordSettings { Enabled = true, Servers = [new() { WebhookUrl = UrlA, Roles = new() { All = "44" } }] };
+        var settings = new DiscordSettings { Enabled = true, Servers = [new() { WebhookUrl = UrlA, Tags = new() { ["SpcOutlooks"] = ["44"] } }] };
         await Service(capture, settings).PostAlertAsync(new NwsAlert
             { IsSpcOutlook = true, Event = "SPC Day 1 Convective Outlook", Headline = "TODAY: Tornado 5%", MessageType = messageType });
         Assert.Equal(pings ? "<@&44> TODAY: Tornado 5%" : null, capture.LastContent());
     }
-
-    [Fact]
-    public void BlankAndInvalidRoleIdsAreSkipped()
-        => Assert.Equal(["22"], DiscordService.RoleIdsFor("Tornado Warning", new() { Tornado = "@Tornado", Warnings = " 22 " }));
 
     [Fact]
     public async Task MentionIsOutsideTheEmbedAndLimitedToTheConfiguredRoles()
@@ -196,7 +231,7 @@ public class DiscordRoleMentionTests
         {
             Enabled = true,
             WebhookUrls = ["YOUR_DISCORD_WEBHOOK_URL", "", UrlA, UrlB],
-            Servers = [new() { WebhookUrl = UrlA, Roles = Roles }],
+            Servers = [new() { WebhookUrl = UrlA, Tags = Tags }],
         };
         Assert.True(await Service(capture, settings).PostAlertAsync(Alert()));
         Assert.Equal([UrlA, UrlB], capture.Sent.Select(s => s.Url).Order());
@@ -221,12 +256,11 @@ public class DiscordRoleMentionTests
         var warnings = ConfigReport.DiscordWarnings(new DiscordSettings
         {
             Enabled = true,
-            Servers = [new() { WebhookUrl = UrlA, Roles = new() { Watches = "@Watches", Warnings = "22", All = "@All" } }, new() { Roles = Roles }],
+            Servers = [new() { WebhookUrl = UrlA, Tags = new() { ["* Watch"] = ["@Watches"], ["* Warning"] = ["22", "33"] } }, new() { Tags = Tags }],
         });
-        Assert.Equal(3, warnings.Count);
-        Assert.Contains("Roles.Watches", warnings[0]);
-        Assert.Contains("Roles.All", warnings[1]);
-        Assert.Contains("WebhookUrl", warnings[2]);
+        Assert.Equal(2, warnings.Count);
+        Assert.Contains("* Watch", warnings[0]);
+        Assert.Contains("WebhookUrl", warnings[1]);
         Assert.DoesNotContain(warnings, w => w.Contains("discord.com")); // the URL is a secret
         Assert.Empty(ConfigReport.DiscordWarnings(new DiscordSettings { Servers = [new()] })); // disabled
     }

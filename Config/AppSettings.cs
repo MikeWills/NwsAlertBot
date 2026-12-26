@@ -568,23 +568,12 @@ public class DiscordDmSettings : IPlatformFilterSettings
 public class DiscordServerSettings
 {
     public string WebhookUrl { get; set; } = "";
-    public DiscordRoleSettings Roles { get; set; } = new();
-}
 
-/// <summary>Role IDs (Developer Mode, right-click a role, Copy Role ID) to mention. Blank = no mention.</summary>
-public class DiscordRoleSettings
-{
-    /// <summary>Tornado warnings and watches.</summary>
-    public string Tornado { get; set; } = "";
-
-    /// <summary>Every NWS warning, tornado included.</summary>
-    public string Warnings { get; set; } = "";
-
-    /// <summary>Every NWS watch, tornado included.</summary>
-    public string Watches { get; set; } = "";
-
-    /// <summary>Everything the bot posts to Discord, including advisories, statements and outlooks.</summary>
-    public string All { get; set; } = "";
+    /// <summary>
+    /// Alert type to one or more role IDs. The type is an NWS event name ("Tornado Warning"),
+    /// a pattern ("* Warning"), or a feed's Include name ("SpcMcd"). Every match applies; no match = no mention.
+    /// </summary>
+    public Dictionary<string, List<string>> Tags { get; set; } = new();
 }
 
 public class DiscordSettings : IPlatformFilterSettings

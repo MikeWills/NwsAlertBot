@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using NwsAlertBot.Config;
 using NwsAlertBot.Models;
@@ -58,7 +59,7 @@ public class DiscordService
     {
         if (!_settings.Enabled) return false;
 
-        // Servers first, so its roles win if a URL is in both lists. The template's placeholder can show
+        // Servers first, so its tags win if a URL is in both lists. The template's placeholder can show
         // through when a local config has fewer WebhookUrls entries than appsettings.json, so skip it.
         var targets = _settings.Servers
             .Concat(_settings.WebhookUrls.Select(u => new DiscordServerSettings { WebhookUrl = u }))
@@ -76,7 +77,7 @@ public class DiscordService
 
     private async Task<bool> PostToServerAsync(DiscordServerSettings server, string? content, Dictionary<string, object?>? embed, string label, NwsAlert? alert)
     {
-        var roles = alert == null ? [] : RoleIdsFor(alert.Event, server.Roles);
+        var roles = alert == null ? [] : RoleIdsFor(alert, server.Tags);
         if (alert == null || roles.Count == 0 || !ShouldMention(alert, server.WebhookUrl))
             return await PostToWebhookAsync(server.WebhookUrl, content, embed, label, alert?.MapImageBytes, []);
 
@@ -89,23 +90,31 @@ public class DiscordService
         return sent;
     }
 
-    /// <summary>The configured roles an event belongs to. Anything that isn't a numeric ID is skipped (and reported at startup).</summary>
-    internal static List<string> RoleIdsFor(string evt, DiscordRoleSettings roles)
-    {
-        bool warning = evt.EndsWith(" Warning", StringComparison.OrdinalIgnoreCase);
-        bool watch   = evt.EndsWith(" Watch", StringComparison.OrdinalIgnoreCase);
-        var ids = new List<string>();
-        void Add(bool applies, string id)
-        {
-            if (applies && ConfigReport.IsDiscordId(id) && !ids.Contains(id.Trim())) ids.Add(id.Trim());
-        }
+    /// <summary>The roles tagged for this alert. Anything that isn't a numeric ID is skipped (and reported at startup).</summary>
+    internal static List<string> RoleIdsFor(NwsAlert alert, Dictionary<string, List<string>> tags) => tags
+        .Where(t => NameMatches(t.Key, alert.Event) || t.Key.Trim().Equals(FeedName(alert), StringComparison.OrdinalIgnoreCase))
+        .SelectMany(t => t.Value.Select(id => id.Trim()))
+        .Where(ConfigReport.IsDiscordId)
+        .Distinct()
+        .ToList();
 
-        Add((warning || watch) && evt.StartsWith("Tornado ", StringComparison.OrdinalIgnoreCase), roles.Tornado);
-        Add(warning, roles.Warnings);
-        Add(watch, roles.Watches);
-        Add(true, roles.All);
-        return ids;
-    }
+    /// <summary>Whole-name match, ignoring case, where * stands for any text.</summary>
+    private static bool NameMatches(string pattern, string evt) =>
+        Regex.IsMatch(evt, "^" + Regex.Escape(pattern.Trim()).Replace("\\*", ".*") + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>The feed's name as in the Include* settings. Add new feeds here. Null for NWS alerts.</summary>
+    private static string? FeedName(NwsAlert alert) => alert switch
+    {
+        { IsSpcOutlook: true }   => "SpcOutlooks",
+        { IsSpcMcd: true }       => "SpcMcd",
+        { IsHwo: true }          => "Hwo",
+        { IsEro: true }          => "Ero",
+        { IsPwpf: true }         => "Pwpf",
+        { IsWssi: true }         => "Wssi",
+        { IsWeatherStory: true } => "WeatherStory",
+        { IsCpc: true }          => "Cpc",
+        _                        => null,
+    };
 
     /// <summary>
     /// Mention once per event, then again only if it spreads to a new area or its damage threat gets worse.
