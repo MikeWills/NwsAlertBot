@@ -28,3 +28,4 @@ tailscale-setup.md
 Thumbs.db
 cpc_state.txt
 spc_outlook_state.json
+alert_history.db*

@@ -36,6 +36,7 @@ dotnet test NwsAlertBot.Tests/NwsAlertBot.Tests.csproj
 - `confirmed_platforms.txt` — tracks which platforms have sent a startup confirmation. Delete to re-run confirmation on next startup.
 - `cpc_state.txt` — `CpcHazardsService`'s last-seen hazard areas, so it posts only on a change (see docs/TECHNICAL.md "CPC Day 8-14 Hazards Outlook"). Safe to delete; every active area then posts once more.
 - `spc_outlook_state.json` — `SpcOutlookHistory`'s last-seen outlook per day, for trends and `Spc.SkipUnchanged`. Safe to delete; the next outlook then has no trend.
+- `alert_history.db` — `AlertHistoryService`'s SQLite history, only when `History.Enabled`. **Not** safe to delete: it can't be rebuilt.
 - `x_post_count.txt`, `twilio_sms_count.txt` — `RateLimitTracker` quota/cost-guard state (window start + count) for `XSettings.MaxPostsPerMonth`/`TwilioSettings.MaxSmsPerDay`. Safe to delete to reset the counter early.
 
 **Automated tests** (`NwsAlertBot.Tests/`, xunit): covers pure logic only — parsing (SPC MCD's
@@ -119,6 +120,7 @@ The project currently uses only:
 - `NetTopologySuite`, `NetTopologySuite.IO.GeoJSON4STJ` (GeoJSON geometry — union/dissolve, point-in-polygon, convex hull, simplification; the STJ IO variant needs no Newtonsoft)
 - `Microsoft.Extensions.Http.Resilience` (Polly-based retry/circuit-breaker for read-only weather/mapping HTTP clients — see "HTTP resilience" below)
 - `Microsoft.Extensions.Hosting.WindowsServices` (`.UseWindowsService()` — a no-op unless actually running under the Windows SCM; required for `scripts/setup-service.ps1`'s Windows Service mode to work at all, see Common Pitfalls)
+- `Microsoft.Data.Sqlite` (alert history; its native library is embedded in the executable, see docs/TECHNICAL.md "Alert History" before changing how it ships)
 - `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `coverlet.collector` (test-only, in `NwsAlertBot.Tests`, not the main app)
 - Built-in `System.Text.Json` — no other JSON library needed so far, but pull in `Newtonsoft.Json`
   (or anything else) if a package genuinely earns its place; it's not a standing ban.

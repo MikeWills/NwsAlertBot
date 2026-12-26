@@ -78,7 +78,10 @@ var host = Host.CreateDefaultBuilder(args)
         var cpcSettings       = cfg.GetSection("Cpc").Get<CpcSettings>()             ?? new CpcSettings();
         var updateSettings    = cfg.GetSection("Update").Get<UpdateSettings>()       ?? new UpdateSettings();
 
+        var historySettings   = cfg.GetSection("History").Get<HistorySettings>()     ?? new HistorySettings();
+
         // Register settings as singletons
+        services.AddSingleton(historySettings);
         services.AddSingleton(locationSettings);
         services.AddSingleton(pollingSettings);
         services.AddSingleton(nwsSettings);
@@ -197,6 +200,7 @@ var host = Host.CreateDefaultBuilder(args)
 
         // Core services
         services.AddSingleton<AlertTrackerService>();
+        services.AddSingleton<AlertHistoryService>();
         services.AddSingleton<MapService>();
         services.AddSingleton<StartupConfirmationService>();
         services.AddSingleton<SocialMediaOrchestrator>();

@@ -27,6 +27,7 @@ Auto-restored on first build:
 - `NetTopologySuite`, `NetTopologySuite.IO.GeoJSON4STJ` — GeoJSON geometry (union/dissolve, point-in-polygon, convex hull, simplification)
 - `Microsoft.Extensions.Http.Resilience` — retry/circuit-breaker for read-only weather/mapping HTTP clients
 - `Microsoft.Extensions.Hosting.WindowsServices` — `.UseWindowsService()`, required for Windows Service mode (see `scripts/setup-service.ps1`)
+- `Microsoft.Data.Sqlite` — alert history database (see [docs/TECHNICAL.md](docs/TECHNICAL.md#alert-history--how-it-works) for how its native library ships)
 - `xunit`, `xunit.runner.visualstudio`, `Microsoft.NET.Test.Sdk`, `coverlet.collector` — test-only, in `NwsAlertBot.Tests`
 
 A new third-party package is fine if it earns its place, but flag the tradeoff before adding one —
