@@ -44,6 +44,9 @@ public class NwsAlert
     /// <summary>VTEC event tracking number. Null when no VTEC string is present.</summary>
     public int? VtecEtn { get; set; }
 
+    /// <summary>NWS damage tag on a tornado, severe thunderstorm or flash flood warning: "CONSIDERABLE", "DESTRUCTIVE" or "CATASTROPHIC". Null when there is none.</summary>
+    public string? DamageThreat { get; set; }
+
     /// <summary>AFOS PIL from parameters.AWIPSidentifier (e.g. "SPSMPX"). Used to build IEM autoplot #217 image URLs for non-VTEC products like SPS.</summary>
     public string? AfosId { get; set; }
 

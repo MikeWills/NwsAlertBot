@@ -391,7 +391,8 @@ public class SocialMediaOrchestrator
         foreach (var warning in platforms.SelectMany(ConfigReport.PlatformWarnings)
                      .Concat(ConfigReport.FeedWarnings(feeds, platforms))
                      .Concat(_spc.ConfigWarnings)
-                     .Concat(_spcMcd.ConfigWarnings))
+                     .Concat(_spcMcd.ConfigWarnings)
+                     .Concat(_discord.ConfigWarnings))
             _logger.LogWarning("Config: {Warning}", warning);
     }
 
