@@ -779,9 +779,10 @@ Uses the same Meta Developer app as Facebook.
 - Each alert is posted as a rich embed, color-coded by severity (red = Extreme, orange = Severe,
   yellow = Moderate, green = Minor)
 - **Let people choose what notifies them (optional):** the bot can mention a role for tornado
-  watches and warnings, for all warnings, and for all watches. Everything still posts to the channel.
+  watches and warnings, for all warnings, for all watches, or for everything it posts. Everything
+  still posts to the channel.
   1. In your server, create the roles you want under **Server Settings → Roles** (for example
-     Tornado, Warnings, Watches) and turn on **Allow anyone to @mention this role** for each
+     Tornado, Warnings, Watches, All Alerts) and turn on **Allow anyone to @mention this role** for each
   2. Turn on **Developer Mode** (User Settings → Advanced), then right-click each role →
      **Copy Role ID**
   3. In `appsettings.Local.json`, list the webhook under `Servers` instead of `WebhookUrls`. Leave
@@ -791,7 +792,7 @@ Uses the same Meta Developer app as Facebook.
        "Servers": [
          {
            "WebhookUrl": "https://discord.com/api/webhooks/...",
-           "Roles": { "Tornado": "111111111111111111", "Warnings": "222222222222222222", "Watches": "333333333333333333" }
+           "Roles": { "Tornado": "111111111111111111", "Warnings": "222222222222222222", "Watches": "333333333333333333", "All": "444444444444444444" }
          }
        ]
      }

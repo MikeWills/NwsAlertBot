@@ -103,6 +103,7 @@ public class DiscordService
         Add((warning || watch) && evt.StartsWith("Tornado ", StringComparison.OrdinalIgnoreCase), roles.Tornado);
         Add(warning, roles.Warnings);
         Add(watch, roles.Watches);
+        Add(true, roles.All);
         return ids;
     }
 
@@ -114,7 +115,7 @@ public class DiscordService
     private bool ShouldMention(NwsAlert alert, string webhookUrl)
     {
         if (alert.MessageType.Equals("Cancel", StringComparison.OrdinalIgnoreCase)) return false;
-        if (EventKey(alert) is not { } key) return alert.MessageType.Equals("Alert", StringComparison.OrdinalIgnoreCase);
+        if (EventKey(alert) is not { } key) return !alert.MessageType.Equals("Update", StringComparison.OrdinalIgnoreCase);
 
         return alert.VtecAction switch
         {

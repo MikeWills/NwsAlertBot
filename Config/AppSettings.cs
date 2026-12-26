@@ -582,6 +582,9 @@ public class DiscordRoleSettings
 
     /// <summary>Every NWS watch, tornado included.</summary>
     public string Watches { get; set; } = "";
+
+    /// <summary>Everything the bot posts to Discord, including advisories, statements and outlooks.</summary>
+    public string All { get; set; } = "";
 }
 
 public class DiscordSettings : IPlatformFilterSettings

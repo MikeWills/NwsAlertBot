@@ -456,7 +456,7 @@ credentials. How to obtain each credential is in the README's
 | `Mastodon` | `InstanceUrl` | Base URL of your instance, e.g. `https://mastodon.social` | `""` |
 | | `AccessToken` | Bearer token with `write:statuses` (and `write:media` for images) | `""` |
 | `Discord` | `WebhookUrls` | One or more webhook URLs; each posts to its own channel | `[]` |
-| | `Servers` | Webhooks that also mention roles: `WebhookUrl` plus `Roles` (`Tornado`, `Warnings`, `Watches`), each a role ID or blank for no mention. A URL also in `WebhookUrls` posts once, with its roles. See [Discord role mentions](#discord-role-mentions) | `[]` |
+| | `Servers` | Webhooks that also mention roles: `WebhookUrl` plus `Roles` (`Tornado`, `Warnings`, `Watches`, `All`), each a role ID or blank for no mention. A URL also in `WebhookUrls` posts once, with its roles. See [Discord role mentions](#discord-role-mentions) | `[]` |
 | | `Username` | Optional display name override for webhook posts; empty uses the webhook's own name | `""` |
 | `DiscordDm` | `BotToken` | Bot token from the Discord Developer Portal | `""` |
 | | `UserIds` | Discord user IDs to DM (Developer Mode → Copy User ID). Every listed user gets every alert | `[]` |
@@ -725,12 +725,12 @@ inside an embed don't notify anyone. `allowed_mentions` lists only the configure
 text can never mention anyone else. Role IDs belong to one server, so they are set per webhook.
 
 - **Which roles:** by event name. `Tornado Warning` and `Tornado Watch` get `Tornado`; anything ending
-  in `Warning` gets `Warnings`; anything ending in `Watch` gets `Watches`. An alert can match two roles.
-  Advisories, statements and the bot's own feeds match none.
+  in `Warning` gets `Warnings`; anything ending in `Watch` gets `Watches`; everything gets `All`. An
+  alert can match several roles. Advisories, statements and the bot's own feeds match only `All`.
 - **When:** the first post of a VTEC event, an area expansion (`EXA`/`EXB`), or a worse damage tag
   (none, then `CONSIDERABLE`, then `DESTRUCTIVE`/`CATASTROPHIC`). Never for `CAN`, `EXP`, `UPG` or a
-  cancellation. A watch upgraded to a warning is a new event. Alerts without VTEC mention only when
-  `messageType` is `Alert`.
+  cancellation. A watch upgraded to a warning is a new event. Posts without VTEC, including
+  the bot's own feeds, mention unless `messageType` is `Update` or `Cancel`.
 - **Why not `messageType` alone:** NWS sends some continuing alerts as `Alert`, and an event's first
   alert can be replaced by an update between two polls.
 - **State:** kept in memory per webhook, and only after a successful post. After a restart, the next

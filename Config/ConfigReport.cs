@@ -56,7 +56,7 @@ public static class ConfigReport
             string name = $"Discord.Servers[{i}]";
             if (string.IsNullOrWhiteSpace(server.WebhookUrl))
                 warnings.Add($"{name} has no WebhookUrl, so it is skipped.");
-            foreach (var (role, id) in new[] { ("Tornado", server.Roles.Tornado), ("Warnings", server.Roles.Warnings), ("Watches", server.Roles.Watches) })
+            foreach (var (role, id) in new[] { ("Tornado", server.Roles.Tornado), ("Warnings", server.Roles.Warnings), ("Watches", server.Roles.Watches), ("All", server.Roles.All) })
                 if (!string.IsNullOrWhiteSpace(id) && !IsDiscordId(id))
                     warnings.Add($"{name}.Roles.{role} \"{id}\" is not a role ID (digits only); that role is never mentioned.");
         }

@@ -55,6 +55,27 @@ public class DiscordRoleMentionTests
     public void RolesFollowTheEventName(string evt, string expected)
         => Assert.Equal(expected, string.Join(",", DiscordService.RoleIdsFor(evt, Roles)));
 
+    [Theory]
+    [InlineData("Tornado Warning", "11,22,44")]
+    [InlineData("Wind Advisory", "44")]
+    [InlineData("SPC Day 1 Convective Outlook", "44")]
+    public void AllMatchesEveryEvent(string evt, string expected)
+        => Assert.Equal(expected, string.Join(",", DiscordService.RoleIdsFor(evt,
+            new() { Tornado = "11", Warnings = "22", Watches = "33", All = "44" })));
+
+    [Theory]
+    [InlineData("", true)]        // the bot's own feeds leave it blank on a new post
+    [InlineData("Update", false)]
+    [InlineData("Cancel", false)] // e.g. "Risk dropped"
+    public async Task AllMentionsForNewFeedPostsOnly(string messageType, bool pings)
+    {
+        var capture = new Capture();
+        var settings = new DiscordSettings { Enabled = true, Servers = [new() { WebhookUrl = UrlA, Roles = new() { All = "44" } }] };
+        await Service(capture, settings).PostAlertAsync(new NwsAlert
+            { IsSpcOutlook = true, Event = "SPC Day 1 Convective Outlook", Headline = "TODAY: Tornado 5%", MessageType = messageType });
+        Assert.Equal(pings ? "<@&44> TODAY: Tornado 5%" : null, capture.LastContent());
+    }
+
     [Fact]
     public void BlankAndInvalidRoleIdsAreSkipped()
         => Assert.Equal(["22"], DiscordService.RoleIdsFor("Tornado Warning", new() { Tornado = "@Tornado", Warnings = " 22 " }));
@@ -200,11 +221,12 @@ public class DiscordRoleMentionTests
         var warnings = ConfigReport.DiscordWarnings(new DiscordSettings
         {
             Enabled = true,
-            Servers = [new() { WebhookUrl = UrlA, Roles = new() { Watches = "@Watches", Warnings = "22" } }, new() { Roles = Roles }],
+            Servers = [new() { WebhookUrl = UrlA, Roles = new() { Watches = "@Watches", Warnings = "22", All = "@All" } }, new() { Roles = Roles }],
         });
-        Assert.Equal(2, warnings.Count);
+        Assert.Equal(3, warnings.Count);
         Assert.Contains("Roles.Watches", warnings[0]);
-        Assert.Contains("WebhookUrl", warnings[1]);
+        Assert.Contains("Roles.All", warnings[1]);
+        Assert.Contains("WebhookUrl", warnings[2]);
         Assert.DoesNotContain(warnings, w => w.Contains("discord.com")); // the URL is a secret
         Assert.Empty(ConfigReport.DiscordWarnings(new DiscordSettings { Servers = [new()] })); // disabled
     }
