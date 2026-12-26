@@ -45,6 +45,30 @@ public static class ConfigReport
         return warnings;
     }
 
+    /// <summary>Discord role problems. Never includes a webhook URL: anyone who has one can post with it.</summary>
+    public static List<string> DiscordWarnings(DiscordSettings discord)
+    {
+        var warnings = new List<string>();
+        if (!discord.Enabled) return warnings;
+        for (int i = 0; i < discord.Servers.Count; i++)
+        {
+            var server = discord.Servers[i];
+            string name = $"Discord.Servers[{i}]";
+            if (string.IsNullOrWhiteSpace(server.WebhookUrl))
+                warnings.Add($"{name} has no WebhookUrl, so it is skipped.");
+            foreach (var (type, ids) in server.Tags)
+            {
+                if (ids.All(string.IsNullOrWhiteSpace))
+                    warnings.Add($"{name}.Tags \"{type}\" has no role IDs, so it mentions nobody. IDs go in a list: [\"123\"].");
+                foreach (var id in ids.Where(id => !string.IsNullOrWhiteSpace(id) && !IsDiscordId(id.Trim())))
+                    warnings.Add($"{name}.Tags \"{type}\" has \"{id}\", which is not a role ID (digits only); it is never mentioned.");
+            }
+        }
+        return warnings;
+    }
+
+    public static bool IsDiscordId(string id) => id.Length > 0 && id.All(char.IsAsciiDigit);
+
     /// <summary>For a setting that takes one value from a list; blank means the default, so it isn't flagged.</summary>
     private static void AddChoiceWarning(List<string> warnings, string setting, string? value, string[] valid, string effect)
     {

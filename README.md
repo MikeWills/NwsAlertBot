@@ -778,6 +778,38 @@ Uses the same Meta Developer app as Facebook.
 - Free, no rate limit concerns for typical alert volumes
 - Each alert is posted as a rich embed, color-coded by severity (red = Extreme, orange = Severe,
   yellow = Moderate, green = Minor)
+- **Let people choose what notifies them (optional):** you can tag a Discord role for any type of
+  alert. Everything still posts to the channel, and anything you don't tag notifies nobody by itself.
+  1. In your server, create the roles you want under **Server Settings → Roles** (any names, for
+     example "Tornado" and "Wx Alerts") and turn on **Allow anyone to @mention this role** for each
+  2. Turn on **Developer Mode** (User Settings → Advanced), then right-click each role →
+     **Copy Role ID**
+  3. In `appsettings.Local.json`, list the webhook under `Servers` instead of `WebhookUrls`, and
+     choose your tags:
+     ```json
+     "Discord": {
+       "Servers": [
+         {
+           "WebhookUrl": "https://discord.com/api/webhooks/...",
+           "Tags": {
+             "Tornado Warning": ["111111111111111111", "222222222222222222"],
+             "* Watch": ["222222222222222222"],
+             "SpcMcd": ["333333333333333333"]
+           }
+         }
+       ]
+     }
+     ```
+  4. Give each person the roles they want. They then set the server's **Notification Settings** to
+     **Only @mentions**, with **Suppress All Role @mentions** off
+  - **What you can tag:** an exact alert name (`Tornado Warning`), a name with `*` for any text
+    (`* Warning`, or `*` for everything), or one of the bot's own feeds: `SpcOutlooks`, `SpcMcd`,
+    `Hwo`, `Ero`, `Pwpf`, `Wssi`, `WeatherStory`, `Cpc`. Spelling must match
+  - **Always use the brackets**, even for one ID. The startup log warns about a tag with no valid ID
+  - **More than one role:** add more IDs inside the brackets. If an alert matches several lines, all of
+    their roles are tagged in the one message
+  - You get one tag when an alert is issued, and another only if it spreads to a new area or its
+    damage threat gets worse. Other updates, cancellations and expirations post without a tag
 - **Note:** if you had `WebhookUrl` (singular) in your local config from a previous version,
   rename it to `WebhookUrls` and wrap the value in a JSON array: `["https://..."]`
 - API docs: https://discord.com/developers/docs/resources/webhook#execute-webhook

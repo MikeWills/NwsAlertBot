@@ -564,6 +564,18 @@ public class DiscordDmSettings : IPlatformFilterSettings
     public bool IncludeCpc { get; set; } = false;
 }
 
+/// <summary>One Discord webhook and the roles to mention there.</summary>
+public class DiscordServerSettings
+{
+    public string WebhookUrl { get; set; } = "";
+
+    /// <summary>
+    /// Alert type to one or more role IDs. The type is an NWS event name ("Tornado Warning"),
+    /// a pattern ("* Warning"), or a feed's Include name ("SpcMcd"). Every match applies; no match = no mention.
+    /// </summary>
+    public Dictionary<string, List<string>> Tags { get; set; } = new();
+}
+
 public class DiscordSettings : IPlatformFilterSettings
 {
     public bool Enabled { get; set; } = false;
@@ -575,6 +587,12 @@ public class DiscordSettings : IPlatformFilterSettings
     /// Example: ["https://discord.com/api/webhooks/..."]
     /// </summary>
     public List<string> WebhookUrls { get; set; } = new();
+
+    /// <summary>
+    /// Webhooks that also mention Discord roles, so members choose what notifies them. Each server has its
+    /// own role IDs. A webhook listed here doesn't need to be in <see cref="WebhookUrls"/>.
+    /// </summary>
+    public List<DiscordServerSettings> Servers { get; set; } = new();
 
     /// <summary>
     /// Optional: override the display name shown for messages posted by this webhook.

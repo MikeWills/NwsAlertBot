@@ -178,6 +178,8 @@ public class NwsAlertService
                     }
                 }
 
+                alert.DamageThreat = ParseDamageThreat(parameters);
+
                 // AFOS PIL (e.g. "SPSMPX") — used to build IEM autoplot #217 image URLs for non-VTEC products.
                 if (parameters.TryGetProperty("AWIPSidentifier", out var awipsEl) &&
                     awipsEl.ValueKind == JsonValueKind.Array && awipsEl.GetArrayLength() > 0)
@@ -288,6 +290,15 @@ public class NwsAlertService
     /// Collapses NWS teletype-style mid-sentence line wraps into spaces while
     /// preserving intentional paragraph breaks (two or more consecutive newlines).
     /// </summary>
+    /// <summary>The damage tag from an alert's parameters. An alert carries at most one of the three.</summary>
+    internal static string? ParseDamageThreat(JsonElement parameters)
+    {
+        foreach (var name in new[] { "tornadoDamageThreat", "thunderstormDamageThreat", "flashFloodDamageThreat" })
+            if (parameters.TryGetProperty(name, out var el) && el.ValueKind == JsonValueKind.Array && el.GetArrayLength() > 0)
+                return el[0].GetString();
+        return null;
+    }
+
     // Matches the fixed-position segments of a P-VTEC string:
     // /O.NEW.KMPX.HT.W.0001.260628T0000Z-260630T0000Z/
     private static readonly Regex VtecPattern = new(
