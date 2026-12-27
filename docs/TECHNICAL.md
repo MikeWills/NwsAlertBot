@@ -79,6 +79,8 @@ platform `HttpClient`s are registered with `AddHttpClient<T>()`.
 **Logging**: Serilog writes daily rolling files to `logs/`, retained for 30 days by default. The
 retention window (`retainedFileCountLimit`) is set in the `UseSerilog` call in `Program.cs` — a
 compile-time value, not an `appsettings.json` field, so changing it requires building from source.
+`Microsoft`, `System` and `Polly` log at Warning and up only. Polly would otherwise log every
+request at Information, even ones that worked first time; its retries and failures still show.
 
 **Adding a new platform** follows an established pattern — settings class, service class, DI
 registration, injection into both `SocialMediaOrchestrator` and `StartupConfirmationService`,
