@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Docs: corrected how `posted_alerts.txt` is trimmed.** The README said it was trimmed at 10,000 entries; it actually drops entries older than 7 days (`AlertTrackerService.MaxAgeDays`).
+
 - **A deploy now fails if the bot doesn't stay running.** `deploy.yml` waits 20 seconds after starting the service and fails unless the same process is still running. Before, its status check was refused by sudo and ignored, so a bot that crashed right after starting still showed a green deploy. It no longer needs `systemctl status` in sudoers.
 
 - **A failed post is now tried again.** If a platform fails to deliver an alert, the bot sends it to that platform again on each of the next 3 checks, for up to 15 minutes, and stops once the alert expires. Before, it was never retried. Platforms that got it, and Discord servers or phone numbers that got it, don't get it twice.
