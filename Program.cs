@@ -214,6 +214,9 @@ var host = Host.CreateDefaultBuilder(args)
         // Suppress noisy framework namespaces
         .MinimumLevel.Override("Microsoft", Serilog.Events.LogEventLevel.Warning)
         .MinimumLevel.Override("System",    Serilog.Events.LogEventLevel.Warning)
+        // Polly logs every request at Information, even ones that worked first time. Retries and
+        // failures it logs at Warning or above, so those still show.
+        .MinimumLevel.Override("Polly",     Serilog.Events.LogEventLevel.Warning)
         // Suppress HttpClient request-URL logs that would expose API tokens in log files
         .MinimumLevel.Override("System.Net.Http.HttpClient.TelegramService", Serilog.Events.LogEventLevel.Warning)
         .MinimumLevel.Override("System.Net.Http.HttpClient.BlueskyService",  Serilog.Events.LogEventLevel.Warning)

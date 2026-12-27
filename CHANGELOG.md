@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Quieter logs.** The weather feeds' retry layer (Polly) no longer logs a line for every request that worked. Retries and failures still log as warnings.
+
 - **Docs: corrected how `posted_alerts.txt` is trimmed.** The README said it was trimmed at 10,000 entries; it actually drops entries older than 7 days (`AlertTrackerService.MaxAgeDays`).
 
 - **A deploy now fails if the bot doesn't stay running.** `deploy.yml` waits 20 seconds after starting the service and fails unless the same process is still running. Before, its status check was refused by sudo and ignored, so a bot that crashed right after starting still showed a green deploy. It no longer needs `systemctl status` in sudoers.
