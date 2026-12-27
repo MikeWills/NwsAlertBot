@@ -139,7 +139,11 @@ build as a background service without setting up CI, see the README's
 automates the systemd unit shown below.
 
 Every push to `master` builds a self-contained `linux-x64` binary and deploys it to your server
-via SSH over Tailscale, then restarts the systemd service automatically.
+via SSH over Tailscale, then restarts the systemd service automatically. It then waits 20 seconds
+and fails the run unless the same process is still running, so a bot that crashes right after
+starting shows up as a red deploy. On failure it prints the service status and the last 40 journal
+lines; the journal lines appear only if the SSH user can read the journal (member of
+`systemd-journal` or `adm`).
 
 ### One-time server setup
 
@@ -192,12 +196,13 @@ sudo systemctl daemon-reload
 sudo systemctl enable nwsalertbot
 ```
 
-Allow your SSH user to start/stop the service without a password prompt:
+Allow your SSH user to start/stop the service without a password prompt (the health check after
+starting needs no sudo):
 
 ```bash
 sudo visudo
 # Add this line (replace YOUR_SSH_USER):
-YOUR_SSH_USER ALL=(ALL) NOPASSWD: /bin/systemctl start nwsalertbot, /bin/systemctl stop nwsalertbot, /bin/systemctl status nwsalertbot
+YOUR_SSH_USER ALL=(ALL) NOPASSWD: /bin/systemctl start nwsalertbot, /bin/systemctl stop nwsalertbot
 ```
 
 ### Tailscale setup

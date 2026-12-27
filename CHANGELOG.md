@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **A deploy now fails if the bot doesn't stay running.** `deploy.yml` waits 20 seconds after starting the service and fails unless the same process is still running. Before, its status check was refused by sudo and ignored, so a bot that crashed right after starting still showed a green deploy. It no longer needs `systemctl status` in sudoers.
+
 - **A failed post is now tried again.** If a platform fails to deliver an alert, the bot sends it to that platform again on each of the next 3 checks, for up to 15 minutes, and stops once the alert expires. Before, it was never retried. Platforms that got it, and Discord servers or phone numbers that got it, don't get it twice.
 
 - **The bot can save every alert to a database.** New `History.Enabled` (default `false`) saves each NWS alert and feed post, with its updates and cancellations, to `alert_history.db` for later statistics. A history problem is logged and never stops an alert. Adds the `Microsoft.Data.Sqlite` package; its native library ships inside the executable, so deploys and self-updates need no change.
