@@ -734,7 +734,7 @@ text can never mention anyone else. Role IDs belong to one server, so they are s
 - **Which roles:** `Servers[].Tags` maps an alert type to a list of role IDs. A key
   matches the whole event name, ignoring case, with `*` for any text, or a feed's name as used in the
   `Include*` settings (`SpcOutlooks`, `SpcMcd`, ...). Every matching key applies, without repeats.
-  New NWS event types need no code. A new feed needs one line in `DiscordService.FeedName`.
+  New NWS event types need no code. A new feed needs one line in `NwsAlert.FeedName`.
 - **When:** the first post of a VTEC event, an area expansion (`EXA`/`EXB`), or a worse damage tag
   (none, then `CONSIDERABLE`, then `DESTRUCTIVE`/`CATASTROPHIC`). Never for `CAN`, `EXP`, `UPG` or a
   cancellation. A watch upgraded to a warning is a new event. Posts without VTEC, including
