@@ -1,5 +1,7 @@
 # Secret config override — never commit real credentials
 appsettings.Local.json
+sources.Local.json
+delivery.Local.json
 
 # Build output
 bin/

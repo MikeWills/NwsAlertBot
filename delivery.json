@@ -1,0 +1,228 @@
+{
+  // Delivery: the platforms alerts are posted to, with their keys, webhooks and numbers,
+  // plus map images. Which feeds go where is set in each feed's Platforms list in
+  // sources.json. Put your own values in delivery.Local.json, not here: this file is
+  // replaced on every deploy.
+  //
+  // ============================================================================
+  // DELIVERY PLATFORMS — where alerts from all feeds above get posted
+  // ============================================================================
+  // Every block below accepts the same filter fields (blank list = no restriction, see docs/TECHNICAL.md "Blank values"):
+  //   MinSeverity  - optional extra restriction for THIS platform only. Blank ("")
+  //                  means "accept everything that already passed the feed above."
+  //   EventTypes   - optional event-name allowlist for THIS platform only. Blank = any event.
+  //   IncludeSpcOutlooks / IncludeSpcMcd / IncludeHwo / IncludeEro / IncludePwpf / IncludeWssi / IncludeWeatherStory / IncludeCpc - per-platform
+  //                  on/off switch for each non-NWS feed (requires that feed's own
+  //                  Enabled: true in sources.json). Ignored for a feed whose own Platforms
+  //                  list is set, which is the easier way: one list next to the feed's Enabled.
+  //                  IncludeHwo and IncludeCpc default false (opt-in): HWO is long-form text
+  //                  best suited to a personal channel, not broad social platforms.
+  "Bluesky": {
+    "Enabled": false,
+    "Handle": "yourhandle.bsky.social",
+    "AppPassword": "YOUR_APP_PASSWORD",
+    "MinSeverity": "",
+    "EventTypes": "",
+    "IncludeSpcOutlooks": true,
+    "IncludeSpcMcd": true,
+    "IncludeHwo": false,
+    "IncludeEro": true,
+    "IncludePwpf": true,
+    "IncludeWssi": true,
+    "IncludeWeatherStory": true,
+    "IncludeCpc": false
+  },
+
+  "Discord": {
+    "Enabled": false,
+    "WebhookUrls": [
+      "YOUR_DISCORD_WEBHOOK_URL"
+    ],
+    // Servers: webhooks that also mention (tag) roles, so members choose what notifies them. Example entry:
+    // { "WebhookUrl": "https://...", "Tags": { "Tornado Warning": ["ROLE_ID", "ROLE_ID"], "* Watch": ["ROLE_ID"], "SpcMcd": ["ROLE_ID"] } }
+    // Tags: alert name (* = any text) or feed name -> one or more role IDs. Not listed = no tag.
+    "Servers": [],
+    "Username": "",
+    "MinSeverity": "",
+    "EventTypes": "",
+    "IncludeSpcOutlooks": true,
+    "IncludeSpcMcd": true,
+    "IncludeHwo": false,
+    "IncludeEro": true,
+    "IncludePwpf": true,
+    "IncludeWssi": true,
+    "IncludeWeatherStory": true,
+    "IncludeCpc": false
+  },
+
+  "DiscordDm": {
+    "Enabled": false,
+    "BotToken": "YOUR_BOT_TOKEN",
+    "UserIds": [],
+    "MinSeverity": "",
+    "EventTypes": "",
+    "IncludeSpcOutlooks": true,
+    "IncludeSpcMcd": true,
+    "IncludeHwo": false,
+    "IncludeEro": true,
+    "IncludePwpf": true,
+    "IncludeWssi": true,
+    "IncludeWeatherStory": true,
+    "IncludeCpc": false
+  },
+
+  "Facebook": {
+    "Enabled": false,
+    "PageAccessToken": "YOUR_NEVER_EXPIRING_PAGE_ACCESS_TOKEN",
+    "PageId": "YOUR_PAGE_ID",
+    "MinSeverity": "",
+    "EventTypes": "",
+    "IncludeSpcOutlooks": true,
+    "IncludeSpcMcd": true,
+    "IncludeHwo": false,
+    "IncludeEro": true,
+    "IncludePwpf": true,
+    "IncludeWssi": true,
+    "IncludeWeatherStory": true,
+    "IncludeCpc": false
+  },
+
+  "Instagram": {
+    "Enabled": false,
+    "PageAccessToken": "YOUR_NEVER_EXPIRING_PAGE_ACCESS_TOKEN",
+    "InstagramAccountId": "YOUR_INSTAGRAM_ACCOUNT_ID",
+    "ImageUrl": "https://yourserver.com/weather-alert-placeholder.jpg",
+    "MinSeverity": "",
+    "EventTypes": "",
+    "IncludeSpcOutlooks": true,
+    "IncludeSpcMcd": true,
+    "IncludeHwo": false,
+    "IncludeEro": true,
+    "IncludePwpf": true,
+    "IncludeWssi": true,
+    "IncludeWeatherStory": true,
+    "IncludeCpc": false
+  },
+
+  "Mastodon": {
+    "Enabled": false,
+    "InstanceUrl": "https://mastodon.social",
+    "AccessToken": "YOUR_ACCESS_TOKEN",
+    "MinSeverity": "",
+    "EventTypes": "",
+    "IncludeSpcOutlooks": true,
+    "IncludeSpcMcd": true,
+    "IncludeHwo": false,
+    "IncludeEro": true,
+    "IncludePwpf": true,
+    "IncludeWssi": true,
+    "IncludeWeatherStory": true,
+    "IncludeCpc": false
+  },
+
+  "Telegram": {
+    "Enabled": false,
+    "BotToken": "YOUR_BOT_TOKEN",
+    "ChatId": "YOUR_CHAT_ID",
+    "QuietUpdates": false,
+    "MinSeverity": "",
+    "EventTypes": "",
+    "IncludeSpcOutlooks": true,
+    "IncludeSpcMcd": true,
+    "IncludeHwo": false,
+    "IncludeEro": true,
+    "IncludePwpf": true,
+    "IncludeWssi": true,
+    "IncludeWeatherStory": true,
+    "IncludeCpc": false
+  },
+
+  "X": {
+    "Enabled": false,
+    "ApiKey": "YOUR_API_KEY",
+    "ApiSecret": "YOUR_API_SECRET",
+    "AccessToken": "YOUR_ACCESS_TOKEN",
+    "AccessTokenSecret": "YOUR_ACCESS_TOKEN_SECRET",
+    "MinSeverity": "",
+    "EventTypes": "",
+    "IncludeSpcOutlooks": true,
+    "IncludeSpcMcd": true,
+    "IncludeHwo": false,
+    "IncludeEro": true,
+    "IncludePwpf": true,
+    "IncludeWssi": true,
+    "IncludeWeatherStory": true,
+    "IncludeCpc": false,
+    "MaxPostsPerMonth": 500
+  },
+
+  "Pushover": {
+    "Enabled": false,
+    "ApiToken": "YOUR_APP_API_TOKEN",
+    "UserKey": "YOUR_USER_KEY",
+    "DefaultPriority": 1,
+    "ExtremePriority": 2,
+    "EmergencyRetrySeconds": 60,
+    "EmergencyExpireSeconds": 3600,
+    "Sound": "siren",
+    "MinSeverity": "",
+    "EventTypes": "",
+    "IncludeSpcOutlooks": true,
+    "IncludeSpcMcd": true,
+    "IncludeHwo": false,
+    "IncludeEro": true,
+    "IncludePwpf": true,
+    "IncludeWssi": true,
+    "IncludeWeatherStory": true,
+    "IncludeCpc": false
+  },
+
+  "Twilio": {
+    "Enabled": false,
+    "AccountSid": "YOUR_ACCOUNT_SID",
+    "AuthToken": "YOUR_AUTH_TOKEN",
+    "FromNumber": "+15551234567",
+    "ToNumbers": [
+      "+15559876543"
+    ],
+    "MinSeverity": "",
+    "EventTypes": "",
+    "IncludeSpcOutlooks": true,
+    "IncludeSpcMcd": true,
+    "IncludeHwo": false,
+    "IncludeEro": true,
+    "IncludePwpf": true,
+    "IncludeWssi": true,
+    "IncludeWeatherStory": true,
+    "IncludeCpc": false,
+    "MaxSmsPerDay": 100
+  },
+
+  "VoipMs": {
+    "Enabled": false,
+    "ApiUsername": "YOUR_API_USERNAME",
+    "ApiPassword": "YOUR_API_PASSWORD",
+    "Did": "5551234567",
+    "ToNumbers": [
+      "5559876543"
+    ],
+    "MinSeverity": "",
+    "EventTypes": "",
+    "IncludeSpcOutlooks": true,
+    "IncludeSpcMcd": true,
+    "IncludeHwo": false,
+    "IncludeEro": true,
+    "IncludePwpf": true,
+    "IncludeWssi": true,
+    "IncludeWeatherStory": true,
+    "IncludeCpc": false
+  },
+
+  "Map": {
+    "Enabled": false,
+    "AccessToken": "YOUR_MAPBOX_ACCESS_TOKEN",
+    "Style": "mapbox/outdoors-v12",
+    "Width": 600,
+    "Height": 400
+  }
+}

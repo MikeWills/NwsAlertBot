@@ -49,7 +49,7 @@ drives the main loop:
 6. After the main NWS loop, the same `RunAsync` cycle also checks `SpcOutlookService`,
    `SpcMcdService`, `HwoService`, `WpcEroService`, `WpcPwpfService`, `WpcWssiService`, `WeatherStoryService`, and `CpcHazardsService` (if each is individually
    `Enabled`) — separate synthetic-alert feeds with their own severity assignment (not the NWS
-   `Filter*` gate), each self-throttled by its own `CheckIntervalSeconds` in `appsettings.json`
+   `Filter*` gate), each self-throttled by its own `CheckIntervalSeconds` in `sources.json`
    rather than the main `PollIntervalSeconds`. Posted through the same per-platform pipeline as
    NWS alerts, gated by each platform's own
    `IncludeSpcOutlooks`/`IncludeSpcMcd`/`IncludeHwo`/`IncludeEro`/`IncludePwpf`/`IncludeWssi`/`IncludeWeatherStory`/`IncludeCpc` flags,
@@ -301,9 +301,42 @@ run `update.ps1` by hand for a while, or watch the logs closely the first few ti
 
 ## Configuration Reference
 
-All configuration lives in `appsettings.json`. Settings are grouped by what they govern:
-`Location` and `Polling` are shared across every alert feed; `Nws`, `Spc`, `SpcMcd`, `Hwo`, `Ero`,
-`Pwpf`, `Wssi`, `WeatherStory`, and `Cpc` are each one specific feed's own settings; everything else is a delivery platform.
+Settings are grouped by what they govern: `Location` and `Polling` are shared across every alert
+feed; `Nws`, `Spc`, `SpcMcd`, `Hwo`, `Ero`, `Pwpf`, `Wssi`, `WeatherStory`, and `Cpc` are each one
+specific feed's own settings; the platforms and `Map` are delivery; `History` and `Update` are the app's own.
+
+### Config files
+
+The sections are split across three templates by what they govern. Any section works in any file;
+the split is for people, not the code.
+
+| Template | Sections | User's values go in |
+|---|---|---|
+| `sources.json` | `Location`, `Polling`, `Nws`, and every feed | `sources.Local.json` |
+| `delivery.json` | Every platform, and `Map` | `delivery.Local.json` |
+| `appsettings.json` | `History`, `Update` | `appsettings.Local.json` |
+
+**Load order** (`Config/ConfigFiles.cs`; a later file wins for any key it sets): `appsettings.json`,
+`sources.json`, `delivery.json`, `appsettings.Local.json`, `sources.Local.json`, `delivery.Local.json`.
+Only `appsettings.json` is required.
+
+- **Why `appsettings.Local.json` loads before the newer local files:** a config from before the split
+  keeps everything in `appsettings.Local.json`, and it still wins over every template. When someone moves
+  a section to a new local file, the new file wins over any copy left behind. The startup sync used to add
+  switched-off blocks for every platform there, so leftovers are likely.
+- **Why `.NET` merging matters when moving a section:** files merge key by key, not section by section.
+  A key that's only in the leftover copy still applies, so the README says to cut, not copy.
+- **Startup sync** (`LocalConfigSync` in `Program.cs`): adds keys that are new in a template to the
+  matching local file, inside sections that file already has. It adds whole missing sections (switched
+  off) only to `appsettings.Local.json`. Adding one to `sources.Local.json` or `delivery.Local.json`
+  would override a section still set up in `appsettings.Local.json`, because they load after it.
+- **Older installs:** `update.ps1` replaces only the executable, so an install updated from before the
+  split keeps its single full `appsettings.json` and has no `sources.json` or `delivery.json`. That works
+  because both are optional. `deploy.yml` copies all three templates on every deploy.
+
+**Why split at all:** the single file had grown to about 400 lines, mixing what to watch with how to
+reach each platform (issue #69). Credentials now sit only in `delivery.Local.json`, so `sources.Local.json`
+can be shared to help someone else set up.
 
 ### Blank values and startup checks
 

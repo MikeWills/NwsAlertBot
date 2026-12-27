@@ -52,10 +52,11 @@ jobs:
               -P "${{ secrets.SSH_PORT || '22' }}" \
               ./publish/NwsAlertBot \
               "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.DEPLOY_PATH }}/NwsAlertBot.new"
+          # The config templates only; the server's *.Local.json files hold its real values.
           scp -i ~/.ssh/deploy_key \
               -P "${{ secrets.SSH_PORT || '22' }}" \
-              appsettings.json \
-              "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.DEPLOY_PATH }}/appsettings.json"
+              appsettings.json sources.json delivery.json \
+              "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.DEPLOY_PATH }}/"
 
       - name: Swap binary and restart service
         # systemctl start succeeds as soon as the process launches, so a bot that crashes a few

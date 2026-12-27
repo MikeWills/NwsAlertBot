@@ -123,7 +123,8 @@ and `NwsAlertBot-osx-arm64.tar.gz` attached to the `2026.09.0` release, each als
 
 ### Running a downloaded build
 
-Each archive contains the executable, `appsettings.json`, `update.ps1`, `setup-service.ps1`, and
+Each archive contains the executable, the settings templates (`appsettings.json`, `sources.json`,
+`delivery.json`), `update.ps1`, `setup-service.ps1`, and
 `uninstall-service.ps1`. See the README's [Running the Bot](README.md#running-the-bot) section for
 how to set it up and run it — the archive layout is identical to what you'd get from building
 locally.
@@ -163,10 +164,12 @@ sudo chown nwsalertbot:nwsalertbot /opt/nwsalertbot
 sudo chmod 775 /opt/nwsalertbot
 sudo usermod -aG nwsalertbot YOUR_SSH_USER
 
-# Place your credentials file — this is never deployed by GitHub Actions
-sudo nano /opt/nwsalertbot/appsettings.Local.json
-sudo chown nwsalertbot:nwsalertbot /opt/nwsalertbot/appsettings.Local.json
-sudo chmod 600 /opt/nwsalertbot/appsettings.Local.json
+# Place your settings files — these are never deployed by GitHub Actions (it copies only the
+# templates: appsettings.json, sources.json, delivery.json)
+sudo nano /opt/nwsalertbot/sources.Local.json
+sudo nano /opt/nwsalertbot/delivery.Local.json
+sudo chown nwsalertbot:nwsalertbot /opt/nwsalertbot/sources.Local.json /opt/nwsalertbot/delivery.Local.json
+sudo chmod 600 /opt/nwsalertbot/sources.Local.json /opt/nwsalertbot/delivery.Local.json
 
 # Install the systemd service (copy-paste this file content)
 sudo tee /etc/systemd/system/nwsalertbot.service > /dev/null <<'EOF'
