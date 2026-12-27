@@ -32,7 +32,17 @@
     <PackageReference Include="NetTopologySuite.IO.GeoJSON4STJ" Version="4.0.0" />
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="8.0.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
   </ItemGroup>
+
+  <!-- Carry SQLite's native library inside the executable when building for one platform (publish), because
+       deploy.yml and update.ps1 copy only the executable. NativeSqlite.cs writes it out when needed. -->
+  <Target Name="EmbedNativeSqlite" AfterTargets="ResolvePackageAssets" Condition="'$(RuntimeIdentifier)' != ''">
+    <ItemGroup>
+      <EmbeddedResource Include="@(NativeCopyLocalItems)" Condition="$([System.String]::Copy('%(Filename)').EndsWith('e_sqlite3'))"
+                        LogicalName="native/%(Filename)%(Extension)" WithCulture="false" Type="Non-Resx" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <!-- Copy appsettings.json to output directory -->

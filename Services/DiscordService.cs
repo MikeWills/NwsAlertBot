@@ -85,14 +85,14 @@ public class DiscordService
         // so the phone notification says what happened.
         string text = string.Join(" ", roles.Select(r => $"<@&{r}>")) + " " + PlatformHelpers.EmbedTitle(alert);
         bool sent = await PostToWebhookAsync(server.WebhookUrl, text, embed, label, alert.MapImageBytes, roles);
-        if (sent && EventKey(alert) is { } key)
+        if (sent && alert.VtecEventKey is { } key)
             _mentioned.AddOrUpdate((server.WebhookUrl, key), ThreatRank(alert), (_, worst) => Math.Max(worst, ThreatRank(alert)));
         return sent;
     }
 
     /// <summary>The roles tagged for this alert. Anything that isn't a numeric ID is skipped (and reported at startup).</summary>
     internal static List<string> RoleIdsFor(NwsAlert alert, Dictionary<string, List<string>> tags) => tags
-        .Where(t => NameMatches(t.Key, alert.Event) || t.Key.Trim().Equals(FeedName(alert), StringComparison.OrdinalIgnoreCase))
+        .Where(t => NameMatches(t.Key, alert.Event) || t.Key.Trim().Equals(alert.FeedName, StringComparison.OrdinalIgnoreCase))
         .SelectMany(t => t.Value.Select(id => id.Trim()))
         .Where(ConfigReport.IsDiscordId)
         .Distinct()
@@ -102,20 +102,6 @@ public class DiscordService
     private static bool NameMatches(string pattern, string evt) =>
         Regex.IsMatch(evt, "^" + Regex.Escape(pattern.Trim()).Replace("\\*", ".*") + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>The feed's name as in the Include* settings. Add new feeds here. Null for NWS alerts.</summary>
-    private static string? FeedName(NwsAlert alert) => alert switch
-    {
-        { IsSpcOutlook: true }   => "SpcOutlooks",
-        { IsSpcMcd: true }       => "SpcMcd",
-        { IsHwo: true }          => "Hwo",
-        { IsEro: true }          => "Ero",
-        { IsPwpf: true }         => "Pwpf",
-        { IsWssi: true }         => "Wssi",
-        { IsWeatherStory: true } => "WeatherStory",
-        { IsCpc: true }          => "Cpc",
-        _                        => null,
-    };
-
     /// <summary>
     /// Mention once per event, then again only if it spreads to a new area or its damage threat gets worse.
     /// Goes by the VTEC event rather than MessageType, because NWS labels some continuing alerts "Alert",
@@ -124,7 +110,7 @@ public class DiscordService
     private bool ShouldMention(NwsAlert alert, string webhookUrl)
     {
         if (alert.MessageType.Equals("Cancel", StringComparison.OrdinalIgnoreCase)) return false;
-        if (EventKey(alert) is not { } key) return !alert.MessageType.Equals("Update", StringComparison.OrdinalIgnoreCase);
+        if (alert.VtecEventKey is not { } key) return !alert.MessageType.Equals("Update", StringComparison.OrdinalIgnoreCase);
 
         return alert.VtecAction switch
         {
@@ -133,10 +119,6 @@ public class DiscordService
             _ => !_mentioned.TryGetValue((webhookUrl, key), out int worst) || ThreatRank(alert) > worst,
         };
     }
-
-    private static string? EventKey(NwsAlert alert) => alert.VtecEtn is { } etn
-        ? $"{alert.VtecWfo}.{alert.VtecPhenomena}.{alert.VtecSignificance}.{etn}.{alert.Sent.Year}"
-        : null;
 
     private static int ThreatRank(NwsAlert alert) => alert.DamageThreat?.ToUpperInvariant() switch
     {

@@ -22,6 +22,7 @@ release, see [CONTRIBUTING.md](../CONTRIBUTING.md). For a running history of cha
    - [WPC Winter Storm Severity Index (WSSI) — How It Works](#wpc-winter-storm-severity-index-wssi--how-it-works)
    - [Weather Story — How It Works](#weather-story--how-it-works)
    - [CPC Day 8-14 Hazards Outlook — How It Works](#cpc-day-8-14-hazards-outlook--how-it-works)
+   - [Alert History — How It Works](#alert-history--how-it-works)
 10. [Map Images — Internals](#map-images--internals)
 11. [References](#references)
 
@@ -188,7 +189,7 @@ of gaps in unattended operation.
 The update only ever replaces the **executable** and **`update.ps1`/`setup-service.ps1`
 themselves** (so future updater fixes apply on the next run too). It never touches
 `appsettings.json`, `appsettings.Local.json`, or any runtime state file (`posted_alerts.txt`,
-`confirmed_platforms.txt`, `logs/`, `x_post_count.txt`, `twilio_sms_count.txt`) — your
+`confirmed_platforms.txt`, `logs/`, `x_post_count.txt`, `twilio_sms_count.txt`, `alert_history.db`) — your
 configuration and history survive every update. The old executable is backed up to
 `NwsAlertBot.bak` (or `NwsAlertBot.exe.bak` on Windows) before being replaced, in case something
 goes wrong.
@@ -433,6 +434,12 @@ Each platform block also accepts:
 | `IncludeWssi` | Whether WPC Winter Storm Severity Index alerts are posted to this platform. Requires `Wssi.Enabled = true`. | `true` |
 | `IncludeWeatherStory` | Whether local-office Weather Story graphics are posted to this platform. Requires `WeatherStory.Enabled = true`. | `true` |
 | `IncludeCpc` | Whether CPC Day 8-14 Hazards Outlook alerts are posted to this platform. Requires `Cpc.Enabled = true`. Defaults to `false` — a low-confidence, days-out heads-up; enable it selectively (e.g. Pushover). | `false` |
+
+#### History
+
+| Field | Description | Default |
+|---|---|---|
+| `History.Enabled` | Save every alert the bot handles to `alert_history.db`. See [Alert History](#alert-history--how-it-works) | `false` |
 
 #### Delivery platform settings
 
@@ -727,7 +734,7 @@ text can never mention anyone else. Role IDs belong to one server, so they are s
 - **Which roles:** `Servers[].Tags` maps an alert type to a list of role IDs. A key
   matches the whole event name, ignoring case, with `*` for any text, or a feed's name as used in the
   `Include*` settings (`SpcOutlooks`, `SpcMcd`, ...). Every matching key applies, without repeats.
-  New NWS event types need no code. A new feed needs one line in `DiscordService.FeedName`.
+  New NWS event types need no code. A new feed needs one line in `NwsAlert.FeedName`.
 - **When:** the first post of a VTEC event, an area expansion (`EXA`/`EXB`), or a worse damage tag
   (none, then `CONSIDERABLE`, then `DESTRUCTIVE`/`CATASTROPHIC`). Never for `CAN`, `EXP`, `UPG` or a
   cancellation. A watch upgraded to a warning is a new event. Posts without VTEC, including
@@ -1154,6 +1161,41 @@ area 8 to 14 days out. Locations are the centroids of `Location.Zones`/`Counties
 - **Why `IncludeCpc` defaults to `false`** — Slight is only about a 20–40% chance of the hazard
   somewhere in the area, 8–14 days out, so it suits a personal channel (e.g. Pushover), not a public page.
 - **HTTP** — a read-only GET with the standard resilience handler; the shared `User-Agent` is set in `Program.cs`.
+
+---
+
+## Alert History — How It Works
+
+With `History.Enabled` on, `AlertHistoryService` adds one row to the `alerts` table in
+`alert_history.db` (SQLite) for every alert, right after it is posted.
+
+- **What is saved** — every NWS alert and feed post the bot handles, including updates and
+  cancellations, even if every platform's filter skipped it. Not saved: alerts excluded by
+  `Nws.Filter*`, and outlooks skipped by `Spc.SkipUnchanged` or `Spc.MinRisk`.
+- **Counting** — each update is its own row, so count events with `COUNT(DISTINCT vtec_event)`.
+  `vtec_event` (e.g. `FFC.TO.W.5.2026`) is the same across an event's updates, and blank for alerts
+  without VTEC and for the bot's own feeds.
+- **Columns** — `feed` is `Nws` or the name from the `Include*` settings. Times are UTC
+  (`2026-12-26T19:00:00Z`); `recorded` is when the bot saved the row. `ugc` is comma-separated.
+- **Duplicates** — `id` is the primary key, so an alert handled twice is saved once.
+- **Failures** — logged as `History:` errors and never thrown, so they can't stop an alert. The file is
+  opened at startup, so a problem shows in the startup log.
+- **Changing the table later** — `PRAGMA user_version` is `1`. Raise it with any schema change.
+
+Warnings per type for a year:
+
+```sql
+SELECT event, COUNT(DISTINCT vtec_event) AS events
+FROM alerts
+WHERE feed = 'Nws' AND sent >= '2027-01-01' AND sent < '2028-01-01'
+GROUP BY event ORDER BY events DESC;
+```
+
+**The native library:** SQLite needs a native library, but `deploy.yml` and `update.ps1` copy only the
+executable. The `EmbedNativeSqlite` target in `NwsAlertBot.csproj` embeds it in platform-specific
+builds, and `NativeSqlite` writes it next to the executable when history is on. Don't replace this
+with `IncludeNativeLibrariesForSelfExtract`: that unpacks to `$HOME/.net` at startup, and a service
+account without a home folder then can't start the bot at all.
 
 ---
 

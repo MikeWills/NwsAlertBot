@@ -190,6 +190,20 @@ At startup the log also lists which feeds and platforms are on and what each pla
 `MinSeverity` or a feed that no platform is set to receive. If a feed isn't posting, check those
 lines first.
 
+### Alert History
+The bot can save every alert it handles to a database file, so you can look back later or count them
+up for the year. It is off by default. To turn it on, add this to `appsettings.Local.json` and
+restart the bot:
+
+```json
+"History": { "Enabled": true }
+```
+
+- Alerts are saved to `alert_history.db`, next to the bot. Copy that file to back it up
+- It starts from the moment you turn it on. It can't fill in older alerts
+- It saves only what reaches the bot, so `FilterSeverity` and your zones still apply
+- Open the file with a free tool such as [DB Browser for SQLite](https://sqlitebrowser.org/)
+
 ### Alert Deduplication
 The bot tracks posted alert IDs in `posted_alerts.txt` in the working directory. This file
 persists across restarts so the bot won't re-post alerts after a restart. The file is pruned

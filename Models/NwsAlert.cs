@@ -44,6 +44,9 @@ public class NwsAlert
     /// <summary>VTEC event tracking number. Null when no VTEC string is present.</summary>
     public int? VtecEtn { get; set; }
 
+    /// <summary>Identifies one NWS event across its updates, e.g. "FFC.TO.W.5.2026". Null when no VTEC string is present.</summary>
+    public string? VtecEventKey => VtecEtn is { } etn ? $"{VtecWfo}.{VtecPhenomena}.{VtecSignificance}.{etn}.{Sent.Year}" : null;
+
     /// <summary>NWS damage tag on a tornado, severe thunderstorm or flash flood warning: "CONSIDERABLE", "DESTRUCTIVE" or "CATASTROPHIC". Null when there is none.</summary>
     public string? DamageThreat { get; set; }
 
@@ -88,6 +91,20 @@ public class NwsAlert
 
     /// <summary>True when this alert was synthesized by CpcHazardsService (CPC Day 8-14 Hazards Outlook).</summary>
     public bool IsCpc { get; set; }
+
+    /// <summary>The bot's own feed this came from, named as in the Include* settings. Null for NWS alerts. Add new feeds here.</summary>
+    public string? FeedName => this switch
+    {
+        { IsSpcOutlook: true }   => "SpcOutlooks",
+        { IsSpcMcd: true }       => "SpcMcd",
+        { IsHwo: true }          => "Hwo",
+        { IsEro: true }          => "Ero",
+        { IsPwpf: true }         => "Pwpf",
+        { IsWssi: true }         => "Wssi",
+        { IsWeatherStory: true } => "WeatherStory",
+        { IsCpc: true }          => "Cpc",
+        _                        => null,
+    };
 
     /// <summary>PWPF only: the highest accumulation threshold (inches) that met Pwpf.MinProbabilityPercent — the one that triggered the post.</summary>
     public double PwpfThreshold { get; set; }

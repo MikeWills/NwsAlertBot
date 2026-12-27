@@ -1048,3 +1048,8 @@ public class UpdateSettings
     public string ServiceName { get; set; } = "nwsalertbot";
 }
 
+/// <summary>Saves every alert the bot handles to alert_history.db (SQLite) for later statistics.</summary>
+public class HistorySettings
+{
+    public bool Enabled { get; set; } = false;
+}

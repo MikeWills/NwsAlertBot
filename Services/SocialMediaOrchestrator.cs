@@ -22,6 +22,7 @@ public class SocialMediaOrchestrator
     private readonly WeatherStoryService _weatherStory;
     private readonly CpcHazardsService _cpc;
     private readonly AlertTrackerService _tracker;
+    private readonly AlertHistoryService _history;
     private readonly MapService _map;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly FacebookService _facebook;
@@ -53,6 +54,7 @@ public class SocialMediaOrchestrator
         WeatherStoryService weatherStory,
         CpcHazardsService cpc,
         AlertTrackerService tracker,
+        AlertHistoryService history,
         MapService map,
         IHttpClientFactory httpClientFactory,
         FacebookService facebook,
@@ -93,6 +95,7 @@ public class SocialMediaOrchestrator
         _telegram  = telegram;
         _voipMs    = voipMs;
         _logger    = logger;
+        _history   = history;
     }
 
     /// <summary>
@@ -448,6 +451,9 @@ public class SocialMediaOrchestrator
 
         if (tasks.Length > 0)
             await Task.WhenAll(tasks);
+
+        // Last, so saving never delays an alert. Saved even when every platform's filter skipped it.
+        _history.Record(alert);
     }
 
     private async Task DownloadMapImageAsync(NwsAlert alert, CancellationToken ct = default)
