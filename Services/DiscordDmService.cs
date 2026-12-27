@@ -50,10 +50,10 @@ public class DiscordDmService
         if (!string.IsNullOrWhiteSpace(alert.SenderName))
             embed["footer"] = new { text = alert.SenderName };
 
-        return await SendToAllUsersAsync(content: null, embed: embed, label: alert.Event, imageBytes: alert.MapImageBytes);
+        return await SendToAllUsersAsync(content: null, embed: embed, label: alert.Event, imageBytes: alert.MapImageBytes, deliveryId: PlatformHelpers.DeliveryId("DiscordDm", alert));
     }
 
-    private async Task<bool> SendToAllUsersAsync(string? content, Dictionary<string, object?>? embed, string label, byte[]? imageBytes = null)
+    private async Task<bool> SendToAllUsersAsync(string? content, Dictionary<string, object?>? embed, string label, byte[]? imageBytes = null, string? deliveryId = null)
     {
         if (!_settings.Enabled) return false;
 
@@ -69,7 +69,7 @@ public class DiscordDmService
             return false;
         }
 
-        return await PlatformHelpers.FanOutAsync(_settings.UserIds, userId => SendToUserAsync(userId, content, embed, label, imageBytes));
+        return await PlatformHelpers.FanOutAsync(_settings.UserIds, userId => SendToUserAsync(userId, content, embed, label, imageBytes), deliveryId);
     }
 
     private async Task<bool> SendToUserAsync(string userId, string? content, Dictionary<string, object?>? embed, string label, byte[]? imageBytes)

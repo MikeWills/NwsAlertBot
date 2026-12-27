@@ -44,10 +44,10 @@ public class VoipMsService
     public async Task<bool> SendAlertAsync(NwsAlert alert)
     {
         if (!_settings.Enabled) return false;
-        return await SendToAllAsync(PlatformHelpers.BuildSmsText(alert, MaxSmsLength), alert.Event);
+        return await SendToAllAsync(PlatformHelpers.BuildSmsText(alert, MaxSmsLength), alert.Event, PlatformHelpers.DeliveryId("VoipMs", alert));
     }
 
-    private async Task<bool> SendToAllAsync(string message, string label)
+    private async Task<bool> SendToAllAsync(string message, string label, string? deliveryId = null)
     {
         if (!_settings.Enabled) return false;
 
@@ -73,7 +73,7 @@ public class VoipMsService
         // by field. This plain truncation only applies to confirmation messages (plain strings).
         message = PlatformHelpers.TruncateWithEllipsis(message, MaxSmsLength);
 
-        return await PlatformHelpers.FanOutAsync(_settings.ToNumbers, to => SendSmsAsync(to, message, label));
+        return await PlatformHelpers.FanOutAsync(_settings.ToNumbers, to => SendSmsAsync(to, message, label), deliveryId);
     }
 
     private async Task<bool> SendSmsAsync(string toNumber, string message, string label)

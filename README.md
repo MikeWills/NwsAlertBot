@@ -209,6 +209,11 @@ The bot tracks posted alert IDs in `posted_alerts.txt` in the working directory.
 persists across restarts so the bot won't re-post alerts after a restart. The file is pruned
 automatically when it exceeds 10,000 entries.
 
+### If a platform fails
+If an alert doesn't go through on a platform, the bot sends it to that platform again on each of
+the next 3 checks, for up to 15 minutes. The platforms that already got it don't get it twice.
+After that, or once the alert expires, it stops and logs `Delivery: Gave up`.
+
 ---
 
 ## Running as a Service

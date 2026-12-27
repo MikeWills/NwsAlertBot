@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **A failed post is now tried again.** If a platform fails to deliver an alert, the bot sends it to that platform again on each of the next 3 checks, for up to 15 minutes, and stops once the alert expires. Before, it was never retried. Platforms that got it, and Discord servers or phone numbers that got it, don't get it twice.
+
 - **The bot can save every alert to a database.** New `History.Enabled` (default `false`) saves each NWS alert and feed post, with its updates and cancellations, to `alert_history.db` for later statistics. A history problem is logged and never stops an alert. Adds the `Microsoft.Data.Sqlite` package; its native library ships inside the executable, so deploys and self-updates need no change.
 
 - **Discord can tag roles, so people choose what notifies them.** New `Discord.Servers` (default empty) pairs a webhook with `Tags`: any alert name, `*` pattern or feed name mapped to a list of role IDs to mention. Anything not listed posts without a mention. Each event mentions once, then again only if it spreads to a new area or its damage threat gets worse. Existing `WebhookUrls` setups are unchanged. Bad role IDs are reported at startup, and a leftover `YOUR_DISCORD_WEBHOOK_URL` placeholder is now ignored.

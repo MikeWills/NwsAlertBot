@@ -42,6 +42,9 @@ public class SocialMediaOrchestrator
     // isn't marked posted, so after a restart SpcMcdService simply finds it again.
     private readonly Dictionary<string, (NwsAlert Alert, DateTimeOffset FirstSeen)> _heldMcds = new();
 
+    // Alerts some platforms failed to deliver; each poll sends them to just those platforms again.
+    private readonly DeliveryRetryQueue _retries;
+
     public SocialMediaOrchestrator(
         PollingSettings polling,
         NwsAlertService nws,
@@ -96,6 +99,7 @@ public class SocialMediaOrchestrator
         _voipMs    = voipMs;
         _logger    = logger;
         _history   = history;
+        _retries   = new DeliveryRetryQueue(logger);
     }
 
     /// <summary>
@@ -113,6 +117,8 @@ public class SocialMediaOrchestrator
     /// </summary>
     public async Task<(int StormCount, DateTimeOffset? WatchExpiresUtc)> RunAsync(CancellationToken ct = default)
     {
+        await _retries.RetryAsync((alert, only) => PostToAllPlatformsAsync(alert, only));
+
         _logger.LogInformation("Checking for new NWS alerts...");
 
         var alerts = await _nws.GetActiveAlertsAsync();
@@ -399,8 +405,14 @@ public class SocialMediaOrchestrator
             _logger.LogWarning("Config: {Warning}", warning);
     }
 
-    private async Task PostToAllPlatformsAsync(NwsAlert alert)
+    /// <summary>
+    /// Posts to every enabled platform whose filter accepts the alert, or with <paramref name="only"/> to
+    /// just those platforms (a retry). Platforms that failed are queued to try again on the next poll.
+    /// Returns the platforms that failed.
+    /// </summary>
+    private async Task<IReadOnlyCollection<string>> PostToAllPlatformsAsync(NwsAlert alert, IReadOnlySet<string>? only = null)
     {
+        bool retry = only != null;
         var all = new (string Name, bool Enabled, IPlatformFilterSettings Filter, Func<Task<bool>> Action)[]
         {
             ("Facebook",  _facebook.IsEnabled,  _facebook.Filter,  () => _facebook.PostAlertAsync(alert)),
@@ -416,6 +428,9 @@ public class SocialMediaOrchestrator
             ("VoipMs",    _voipMs.IsEnabled,    _voipMs.Filter,    () => _voipMs.SendAlertAsync(alert)),
         };
 
+        if (retry)
+            all = all.Where(p => only!.Contains(p.Name)).ToArray();
+
         var filtered = all
             .Where(p => p.Enabled && (
                 (alert.IsSpcOutlook && !p.Filter.IncludeSpcOutlooks) ||
@@ -430,7 +445,7 @@ public class SocialMediaOrchestrator
                 !PassesFilter(alert.Event, p.Filter.EventTypes)))
             .Select(p => p.Name)
             .ToList();
-        if (filtered.Count > 0)
+        if (filtered.Count > 0 && !retry)
             _logger.LogInformation("{Platforms}: Skipped [{Severity}] {Event} — platform filter.",
                 string.Join(", ", filtered), alert.Severity, alert.Event);
 
@@ -446,14 +461,16 @@ public class SocialMediaOrchestrator
                 !(alert.IsCpc && !p.Filter.IncludeCpc) &&
                 PassesFilter(alert.Severity, p.Filter.MinSeverity) &&
                 PassesFilter(alert.Event, p.Filter.EventTypes))
-            .Select(p => WrapPost(p.Name, p.Action))
+            .Select(async p => (p.Name, Ok: await WrapPost(p.Name, p.Action)))
             .ToArray();
 
-        if (tasks.Length > 0)
-            await Task.WhenAll(tasks);
+        var failed = (await Task.WhenAll(tasks)).Where(r => !r.Ok).Select(r => r.Name).ToList();
+        if (retry) return failed;
 
+        _retries.Add(alert, failed);
         // Last, so saving never delays an alert. Saved even when every platform's filter skipped it.
         _history.Record(alert);
+        return failed;
     }
 
     private async Task DownloadMapImageAsync(NwsAlert alert, CancellationToken ct = default)
@@ -512,17 +529,19 @@ public class SocialMediaOrchestrator
             .Any(s => s.Equals(value, StringComparison.OrdinalIgnoreCase));
     }
 
-    private async Task WrapPost(string platform, Func<Task<bool>> action)
+    private async Task<bool> WrapPost(string platform, Func<Task<bool>> action)
     {
         try
         {
             var success = await action();
             if (!success)
                 _logger.LogWarning("{Platform}: Delivery was not successful (see above for details).", platform);
+            return success;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "{Platform}: Unhandled exception.", platform);
+            return false;
         }
     }
 }
