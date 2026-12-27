@@ -40,7 +40,8 @@ drives the main loop:
    `PollIntervalSeconds`.
 3. Each `SocialMediaOrchestrator` cycle: fetches active alerts from `NwsAlertService` → filters via
    `AlertTrackerService.HasBeenPosted()` → posts new alerts to all platforms concurrently via
-   `Task.WhenAll()` → marks each posted alert via `AlertTrackerService.MarkPosted()`.
+   `Task.WhenAll()` → marks each posted alert via `AlertTrackerService.MarkPosted()`. Platforms
+   that failed are queued for retry (see [Failed deliveries](#failed-deliveries)).
 4. `NwsAlertService.BuildUrl()` pushes all filters (zone/county/state, severity, urgency, certainty,
    event type) to the NWS API as query parameters — no client-side filtering.
 5. `NwsAlert.FormatPost(maxLength)` formats and truncates the alert text for each platform's
@@ -52,6 +53,24 @@ drives the main loop:
    rather than the main `PollIntervalSeconds`. Posted through the same per-platform pipeline as
    NWS alerts, gated by each platform's own
    `IncludeSpcOutlooks`/`IncludeSpcMcd`/`IncludeHwo`/`IncludeEro`/`IncludePwpf`/`IncludeWssi`/`IncludeWeatherStory`/`IncludeCpc` flags.
+
+### Failed deliveries
+
+An alert is marked posted even when a platform fails, so the dedup log never re-posts it to the
+platforms that worked. Instead `SocialMediaOrchestrator` hands the failed platform names to
+`DeliveryRetryQueue`, and each `RunAsync` starts by sending those alerts again to just those
+platforms. It stops after `DeliveryRetryQueue.MaxRetries` (3) retries, after
+`DeliveryRetryQueue.Window` (15 minutes), or once the alert's `Ends`/`Expires` has passed, logging
+`Delivery: Gave up` at Error. The queue is in memory only; a restart forgets it.
+
+Platforms that send to several recipients (Discord servers, Discord DM users, Twilio and VoIP.ms
+numbers) report failure if any recipient failed. So a retry doesn't repeat the alert to the
+recipients that got it, `PlatformHelpers.FanOutAsync` remembers each recipient that succeeded,
+keyed by platform + alert ID, for an hour, and skips them. Confirmations have no alert ID and
+always go to everyone.
+
+Known noise: a platform that skips on purpose returns `false` too: Instagram with no image, X at
+`MaxPostsPerMonth`, Twilio at `MaxSmsPerDay`. Those are retried 3 times and then logged as given up.
 
 **DI pattern**: Settings classes are bound once in `Program.cs` and registered as singletons. Every
 platform service receives its typed `{Platform}Settings` singleton via constructor injection. All

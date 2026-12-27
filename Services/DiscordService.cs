@@ -72,7 +72,8 @@ public class DiscordService
             return false;
         }
 
-        return await PlatformHelpers.FanOutAsync(targets, t => PostToServerAsync(t, content, embed, label, alert));
+        return await PlatformHelpers.FanOutAsync(targets, t => PostToServerAsync(t, content, embed, label, alert),
+            PlatformHelpers.DeliveryId("Discord", alert), t => t.WebhookUrl);
     }
 
     private async Task<bool> PostToServerAsync(DiscordServerSettings server, string? content, Dictionary<string, object?>? embed, string label, NwsAlert? alert)

@@ -39,10 +39,10 @@ public class TwilioService
         if (!_settings.Enabled) return false;
         // Cache-bust the map URL so Twilio's servers don't serve a stale cached MMS image.
         return await SendToAllAsync(PlatformHelpers.BuildSmsText(alert, MaxSmsLength), alert.Event,
-            PlatformHelpers.CacheBust(alert.MapImageUrl, alert.Id));
+            PlatformHelpers.CacheBust(alert.MapImageUrl, alert.Id), PlatformHelpers.DeliveryId("Twilio", alert));
     }
 
-    private async Task<bool> SendToAllAsync(string message, string label, string? mediaUrl = null)
+    private async Task<bool> SendToAllAsync(string message, string label, string? mediaUrl = null, string? deliveryId = null)
     {
         if (!_settings.Enabled) return false;
 
@@ -56,7 +56,7 @@ public class TwilioService
         // by field. This plain truncation only applies to confirmation messages (plain strings).
         message = PlatformHelpers.TruncateWithEllipsis(message, MaxSmsLength);
 
-        return await PlatformHelpers.FanOutAsync(_settings.ToNumbers, to => SendSmsAsync(to, message, label, mediaUrl));
+        return await PlatformHelpers.FanOutAsync(_settings.ToNumbers, to => SendSmsAsync(to, message, label, mediaUrl), deliveryId);
     }
 
     private async Task<bool> SendSmsAsync(string toNumber, string message, string label, string? mediaUrl = null)
