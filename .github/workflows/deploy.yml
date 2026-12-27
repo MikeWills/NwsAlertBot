@@ -76,8 +76,9 @@ jobs:
           now=$(systemctl show -p MainPID --value nwsalertbot)
           if ! systemctl is-active --quiet nwsalertbot || [ "$pid" = "0" ] || [ "$now" != "$pid" ]; then
             echo "::error::nwsalertbot did not stay running (PID $pid, now $now)."
-            systemctl status nwsalertbot --no-pager || true
-            journalctl -u nwsalertbot -n 40 --no-pager || true
+            # State only: this repo is public, so its Actions logs are too. No journal lines here.
+            systemctl show -p ActiveState,SubState,Result,ExecMainStatus,NRestarts nwsalertbot || true
+            echo "See why on the server: journalctl -u nwsalertbot -n 100"
             exit 1
           fi
           echo "Deploy complete. nwsalertbot is running (PID $now)."

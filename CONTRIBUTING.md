@@ -141,9 +141,9 @@ automates the systemd unit shown below.
 Every push to `master` builds a self-contained `linux-x64` binary and deploys it to your server
 via SSH over Tailscale, then restarts the systemd service automatically. It then waits 20 seconds
 and fails the run unless the same process is still running, so a bot that crashes right after
-starting shows up as a red deploy. On failure it prints the service status and the last 40 journal
-lines; the journal lines appear only if the SSH user can read the journal (member of
-`systemd-journal` or `adm`).
+starting shows up as a red deploy. On failure it prints only the service state and exit code, not
+log lines, because this repo's Actions logs are public. Run `journalctl -u nwsalertbot -n 100` on
+the server to see why.
 
 ### One-time server setup
 
