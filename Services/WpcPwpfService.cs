@@ -79,6 +79,7 @@ public class WpcPwpfService
     }
 
     public bool IsEnabled => _settings.Enabled;
+    public IReadOnlyList<string> Platforms => _settings.Platforms;
 
     /// <summary>
     /// Returns synthetic alerts for each Day 1/2 snow or freezing-rain forecast whose highest

@@ -643,8 +643,8 @@ Posts: Tornado Warnings, Flash Flood Emergencies, Storm Surge Warnings, Tsunami 
 Beyond regular NWS warnings/watches/advisories, the bot can monitor eight more NOAA products for
 your configured `Location.Zones`/`Counties`. Each is independently `Enabled`, self-throttled by
 its own `CheckIntervalSeconds`, and delivered through the same per-platform pipeline as everything
-else — gated by a per-platform `Include*` flag (see
-[Configuration Reference](docs/TECHNICAL.md#configuration-reference)). Full "how it works" detail
+else. Choose where each feed goes with its `Platforms` list (see
+[Choosing where each feed goes](#choosing-where-each-feed-goes) below). Full "how it works" detail
 and per-platform severity-mapping tables for each are in docs/TECHNICAL.md, linked below.
 
 | Feed | What it is | Enable it | Details |
@@ -656,7 +656,7 @@ and per-platform severity-mapping tables for each are in docs/TECHNICAL.md, link
 | **WPC Winter Weather Outlook (PWPF)** | Day 1/2 probability of ≥1/4/8/12" of snow (and ≥0.10/0.25" of freezing rain) in 24 hours; posts when the chance reaches 40% and re-posts only if the forecast goes up | `"Pwpf": { "Enabled": true, "CheckIntervalSeconds": 1800 }` | [docs/TECHNICAL.md](docs/TECHNICAL.md#wpc-winter-weather-outlook-pwpf--how-it-works) |
 | **Weather Story** | The forecaster-made graphics and short captions your local NWS office posts on its weather.gov/*office*/weatherstory page (e.g. "4-Day Forecast", "Weekend Snowfall Potential") — one post per graphic, each with its image | `"WeatherStory": { "Enabled": true, "CheckIntervalSeconds": 600 }` | [docs/TECHNICAL.md](docs/TECHNICAL.md#weather-story--how-it-works) |
 | **WPC Winter Storm Severity Index (WSSI)** | How much impact a winter storm is expected to have over the next 3 days (Minor → Extreme), for overall impact plus snow amount, snow load, ice, and blowing snow — one post listing each | `"Wssi": { "Enabled": true, "CheckIntervalSeconds": 1800 }` | [docs/TECHNICAL.md](docs/TECHNICAL.md#wpc-winter-storm-severity-index-wssi--how-it-works) |
-| **CPC Day 8-14 Hazards Outlook** | An early "start watching this" heads-up when your area is inside a Climate Prediction Center heavy snow / high wind / heavy precipitation risk area 8–14 days out; posts again only when something changes (entered, risk level or dates changed, or no longer in the area). Off by default on every platform — see below | `"Cpc": { "Enabled": true, "CheckIntervalSeconds": 1800, "Hazards": "snow,wind" }` | [docs/TECHNICAL.md](docs/TECHNICAL.md#cpc-day-8-14-hazards-outlook--how-it-works) |
+| **CPC Day 8-14 Hazards Outlook** | An early "start watching this" heads-up when your area is inside a Climate Prediction Center heavy snow / high wind / heavy precipitation risk area 8–14 days out; posts again only when something changes (entered, risk level or dates changed, or no longer in the area). Goes nowhere until you set its `Platforms` — see below | `"Cpc": { "Enabled": true, "CheckIntervalSeconds": 1800, "Hazards": "snow,wind" }` | [docs/TECHNICAL.md](docs/TECHNICAL.md#cpc-day-8-14-hazards-outlook--how-it-works) |
 
 **Fewer, more useful SPC outlook posts.** By default you get a post every time SPC updates the
 outlook, about seven a day. To hear only about changes, and only about real severe weather risk:
@@ -671,26 +671,25 @@ outlook, about seven a day. To hear only about changes, and only about real seve
   `MDT`, or `HIGH`. Leave it blank for everything.
 - `TornadoFocusPercent` — a tornado chance this high always posts, even below `MinRisk`.
 
-HWO is long-form text (no map image) intended primarily for personal use — its per-platform flag,
-`IncludeHwo`, defaults to `false` (opt-in) rather than `true` like the others. A common setup
-is enabling it only on a personal Discord DM or Telegram chat:
+### Choosing where each feed goes
+
+Put the platforms in the feed's own block, next to `Enabled`:
 
 ```json
-"DiscordDm": {
-  "Enabled": true,
-  "IncludeHwo": true
-}
+"Cpc": { "Enabled": true, "Platforms": ["Discord", "Telegram"] },
+"Hwo": { "Enabled": true, "Platforms": ["DiscordDm"] }
 ```
 
-The CPC outlook is a low-confidence, days-out heads-up, so its per-platform flag, `IncludeCpc`,
-also defaults to `false`. Turn it on only where you want it, for example a personal Pushover:
+- Only the platforms listed get that feed.
+- Platform names: `Bluesky`, `Discord`, `DiscordDm`, `Facebook`, `Instagram`, `Mastodon`,
+  `Telegram`, `X`, `Pushover`, `Twilio`, `VoipMs`
+- Each platform's `MinSeverity` and `EventTypes` still apply
+- A misspelled name, or a listed platform that isn't turned on, shows as a `Config:` warning at startup
 
-```json
-"Pushover": {
-  "Enabled": true,
-  "IncludeCpc": true
-}
-```
+If you leave `Platforms` empty, the older per-platform switches decide instead: `IncludeCpc`,
+`IncludeHwo` and so on, in each platform's block. Most of them are on by default. `IncludeHwo` and
+`IncludeCpc` are off by default, so HWO and CPC go nowhere until you list platforms or turn a
+switch on.
 
 ---
 

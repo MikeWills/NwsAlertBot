@@ -69,6 +69,7 @@ public class WpcWssiService
     }
 
     public bool IsEnabled => _settings.Enabled;
+    public IReadOnlyList<string> Platforms => _settings.Platforms;
 
     /// <summary>
     /// Returns zero or one synthetic alert. No HTTP calls if CheckIntervalSeconds hasn't elapsed.

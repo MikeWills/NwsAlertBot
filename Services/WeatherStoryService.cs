@@ -52,6 +52,7 @@ public class WeatherStoryService
     internal record WeatherStoryFeed(string? OfficeName, List<WeatherStory> Stories);
 
     public bool IsEnabled => _settings.Enabled;
+    public IReadOnlyList<string> Platforms => _settings.Platforms;
 
     public WeatherStoryService(HttpClient http, WeatherStorySettings settings, LocationSettings location,
         NwsZoneService zones, ILogger<WeatherStoryService> logger)

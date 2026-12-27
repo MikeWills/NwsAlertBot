@@ -100,6 +100,7 @@ public class CpcHazardsService
     }
 
     public bool IsEnabled => _settings.Enabled;
+    public IReadOnlyList<string> Platforms => _settings.Platforms;
 
     /// <summary>
     /// Returns the synthetic alerts for hazards whose coverage of the monitored locations changed

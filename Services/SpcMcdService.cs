@@ -53,6 +53,7 @@ public class SpcMcdService
         @"MOST PROBABLE PEAK (TORNADO INTENSITY|WIND GUST|HAIL SIZE)\.\.\.[ \t]*([^\r\n]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public bool IsEnabled => _settings.Enabled;
+    public IReadOnlyList<string> Platforms => _settings.Platforms;
 
     /// <summary>Settings that can't work, for the startup log. Empty while the feed is off.</summary>
     public List<string> ConfigWarnings => IsEnabled ? ConfigReport.SpcMcdWarnings(_settings) : new();

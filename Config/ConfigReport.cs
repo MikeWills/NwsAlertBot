@@ -3,8 +3,15 @@ namespace NwsAlertBot.Config;
 /// <summary>A delivery platform as the config report sees it.</summary>
 public record PlatformInfo(string Name, bool Enabled, IPlatformFilterSettings Filter);
 
-/// <summary>A synthetic-alert feed and how to read "does this platform accept it" off a platform's filter.</summary>
-public record FeedInfo(string Name, bool Enabled, Func<IPlatformFilterSettings, bool> Included);
+/// <summary>
+/// A synthetic-alert feed: its name (matching the platforms' Include* flag and NwsAlert.FeedName), how to
+/// read that flag, its own Platforms list (blank = use the flags) and its config section, such as "Spc".
+/// </summary>
+public record FeedInfo(string Name, bool Enabled, Func<IPlatformFilterSettings, bool> Included,
+    IReadOnlyList<string>? Platforms = null, string? Section = null)
+{
+    public string Setting => (Section ?? Name) + ".Platforms";
+}
 
 /// <summary>
 /// Pure checks and summaries over the loaded configuration, so a typo or a stranded setting shows
@@ -89,9 +96,30 @@ public static class ConfigReport
     {
         var enabledPlatforms = platforms.Where(p => p.Enabled).ToList();
         return feeds
-            .Where(f => f.Enabled && !enabledPlatforms.Any(p => f.Included(p.Filter)))
-            .Select(f => $"{f.Name} feed is enabled but no enabled platform has Include{f.Name}: true, so it will never post.")
+            .Where(f => f.Enabled && !enabledPlatforms.Any(p => FeedRouting.SendsTo(f, p)))
+            .Select(f => $"{f.Name} feed is enabled but goes to no enabled platform, so it will never post. " +
+                         $"List platforms in {f.Setting}, or set Include{f.Name}: true on a platform.")
             .ToList();
+    }
+
+    /// <summary>Names in a feed's Platforms list that aren't a platform, or are a platform that is off.</summary>
+    public static List<string> FeedPlatformWarnings(IEnumerable<FeedInfo> feeds, IEnumerable<PlatformInfo> platforms)
+    {
+        var all = platforms.ToList();
+        var warnings = new List<string>();
+        foreach (var feed in feeds.Where(f => f.Enabled))
+        {
+            foreach (var name in (feed.Platforms ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()))
+            {
+                var platform = all.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+                if (platform == null)
+                    warnings.Add($"{feed.Setting} has \"{name}\", which is not a platform " +
+                                 $"(valid: {string.Join(", ", FeedRouting.PlatformNames)}); it is ignored.");
+                else if (!platform.Enabled)
+                    warnings.Add($"{feed.Setting} lists {platform.Name}, which is not enabled, so it gets nothing.");
+            }
+        }
+        return warnings;
     }
 
     public static List<string> Summary(IEnumerable<FeedInfo> feeds, IEnumerable<PlatformInfo> platforms)
@@ -106,7 +134,7 @@ public static class ConfigReport
         };
         foreach (var p in enabledPlatforms)
         {
-            var accepts = JoinOrNone(feedList.Where(f => f.Enabled && f.Included(p.Filter)).Select(f => f.Name));
+            var accepts = JoinOrNone(feedList.Where(f => f.Enabled && FeedRouting.SendsTo(f, p)).Select(f => f.Name));
             lines.Add($"{p.Name}: accepts {accepts} | MinSeverity={OrAny(p.Filter.MinSeverity)} | EventTypes={OrAny(p.Filter.EventTypes)}");
         }
         return lines;

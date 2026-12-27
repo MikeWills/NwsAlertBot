@@ -92,6 +92,7 @@ public class SpcOutlookService
     }
 
     public bool IsEnabled => _settings.Enabled;
+    public IReadOnlyList<string> Platforms => _settings.Platforms;
 
     /// <summary>Settings that can't work, for the startup log. Empty while the feed is off.</summary>
     public List<string> ConfigWarnings => IsEnabled ? ConfigReport.SpcWarnings(_settings) : new();

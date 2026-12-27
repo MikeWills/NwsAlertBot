@@ -61,6 +61,7 @@ public class WpcEroService
     }
 
     public bool IsEnabled => _settings.Enabled;
+    public IReadOnlyList<string> Platforms => _settings.Platforms;
 
     /// <summary>
     /// Returns synthetic alerts for every monitored location currently in a non-"None"
