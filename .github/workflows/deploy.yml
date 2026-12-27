@@ -58,6 +58,9 @@ jobs:
               "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.DEPLOY_PATH }}/appsettings.json"
 
       - name: Swap binary and restart service
+        # systemctl start succeeds as soon as the process launches, so a bot that crashes a few
+        # seconds later would still pass. Wait, then fail unless the same process is still running:
+        # with Restart=always a crash shows up as a new MainPID. None of these checks need sudo.
         run: |
           ssh -i ~/.ssh/deploy_key \
               -p "${{ secrets.SSH_PORT || '22' }}" \
@@ -67,6 +70,16 @@ jobs:
           mv ${{ secrets.DEPLOY_PATH }}/NwsAlertBot.new ${{ secrets.DEPLOY_PATH }}/NwsAlertBot
           chmod +x ${{ secrets.DEPLOY_PATH }}/NwsAlertBot
           sudo systemctl start nwsalertbot
-          echo "Deploy complete. Service status:"
-          sudo systemctl status nwsalertbot --no-pager || true
+          pid=$(systemctl show -p MainPID --value nwsalertbot)
+          echo "Started (PID $pid). Waiting 20 seconds to make sure it stays up..."
+          sleep 20
+          now=$(systemctl show -p MainPID --value nwsalertbot)
+          if ! systemctl is-active --quiet nwsalertbot || [ "$pid" = "0" ] || [ "$now" != "$pid" ]; then
+            echo "::error::nwsalertbot did not stay running (PID $pid, now $now)."
+            # State only: this repo is public, so its Actions logs are too. No journal lines here.
+            systemctl show -p ActiveState,SubState,Result,ExecMainStatus,NRestarts nwsalertbot || true
+            echo "See why on the server: journalctl -u nwsalertbot -n 100"
+            exit 1
+          fi
+          echo "Deploy complete. nwsalertbot is running (PID $now)."
           EOF
