@@ -182,6 +182,23 @@ To move sections by hand instead, cut each one out and paste it into the matchin
 copy: if a section is in both, the new file wins, but any setting that's only in the old copy still
 applies.
 
+**Check your files after editing them.** From the bot's folder, run:
+
+```
+./NwsAlertBot --check-config
+```
+
+On Windows, run `.\NwsAlertBot.exe --check-config` instead. It prints `Config: All files are valid.`,
+or one line per mistake naming the file and line, such as:
+
+```
+Config: sources.Local.json line 5 is not valid JSON: ... Usually a missing comma at the end of line 4.
+```
+
+The bot runs the same check every time it starts. If a file has a mistake, it prints that line and
+stops instead of running, so fix the file, then start it again. As a service it keeps retrying
+until the file is fixed.
+
 ---
 
 ## Running the Bot
