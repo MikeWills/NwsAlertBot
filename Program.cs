@@ -21,7 +21,7 @@ using NwsAlertBot.Services;
 // Harmless when run interactively or under systemd (WorkingDirectory= already points here).
 Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 
-LocalConfigSync.Run();
+LocalConfigSync.RunAll();
 
 // Write a startup separator to both the console and the daily log file so it's
 // easy to find where a new run begins when reviewing logs.
@@ -45,8 +45,8 @@ var host = Host.CreateDefaultBuilder(args)
     .UseWindowsService()
     .ConfigureAppConfiguration(config =>
     {
-        config.AddJsonFile("appsettings.json",       optional: false, reloadOnChange: false);
-        config.AddJsonFile("appsettings.Local.json", optional: true,  reloadOnChange: false);
+        // appsettings, sources and delivery templates, then their .Local.json files (ConfigFiles).
+        ConfigFiles.AddAll(config);
     })
     .ConfigureServices((context, services) =>
     {
@@ -245,7 +245,7 @@ await host.RunAsync();
 
 // ---------------------------------------------------------------
 // Local config sync — runs once at startup before the host is built.
-// Compares appsettings.Local.json against appsettings.json and adds
+// Compares each .Local.json file against its template (ConfigFiles.Pairs) and adds
 // any missing keys (within sections that already exist in local) with
 // conservative defaults: booleans → false, strings → "", numbers keep
 // the base default. Top-level sections absent from local are skipped
@@ -265,7 +265,14 @@ static class LocalConfigSync
         AllowTrailingCommas = true,
     };
 
-    public static void Run(string basePath = "appsettings.json", string localPath = "appsettings.Local.json")
+    /// <param name="addSections">
+    /// Whether to add whole missing sections, switched off. Only for appsettings.Local.json:
+    /// sources.Local.json and delivery.Local.json load after it, so a switched-off section added
+    /// to them would override one that is still set up in appsettings.Local.json.
+    /// </param>
+    /// <param name="skipSections">Top-level sections never to add, matched ignoring case.</param>
+    public static void Run(string basePath = "appsettings.json", string localPath = "appsettings.Local.json",
+        bool addSections = true, IReadOnlySet<string>? skipSections = null)
     {
         if (!File.Exists(localPath) || !File.Exists(basePath)) return;
 
@@ -275,7 +282,7 @@ static class LocalConfigSync
         if (localRoot is not JsonObject localObj || baseRoot is not JsonObject baseObj) return;
 
         var added = new List<string>();
-        Merge(localObj, baseObj, path: "", added);
+        Merge(localObj, baseObj, path: "", added, addSections, skipSections);
 
         if (added.Count == 0) return;
 
@@ -283,12 +290,49 @@ static class LocalConfigSync
         Console.WriteLine($"[Config] Added {added.Count} missing setting(s) to {localPath}: {string.Join(", ", added)}");
     }
 
+    /// <summary>
+    /// Syncs every local file with its template (ConfigFiles.Pairs). Only appsettings.Local.json
+    /// gets whole missing sections, and never one already in sources.Local.json or
+    /// delivery.Local.json: a self-updated install keeps its old full appsettings.json, so after a
+    /// split it would otherwise get a disabled copy of every moved section back.
+    /// </summary>
+    public static void RunAll(string? directory = null)
+    {
+        string At(string file) => directory == null ? file : Path.Combine(directory, file);
+
+        var inNewFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (_, local) in ConfigFiles.Pairs.Where(p => p.Local != "appsettings.Local.json"))
+            inNewFiles.UnionWith(TopLevelSections(At(local)));
+
+        foreach (var (template, local) in ConfigFiles.Pairs)
+        {
+            bool isOldFile = local == "appsettings.Local.json";
+            Run(At(template), At(local), addSections: isOldFile, skipSections: isOldFile ? inNewFiles : null);
+        }
+    }
+
+    private static IEnumerable<string> TopLevelSections(string path)
+    {
+        if (!File.Exists(path)) return [];
+        try
+        {
+            return JsonNode.Parse(File.ReadAllText(path), documentOptions: ParseOptions) is JsonObject obj
+                ? obj.Select(p => p.Key).ToList()
+                : [];
+        }
+        catch (JsonException)
+        {
+            return []; // The config loader reports a broken file itself.
+        }
+    }
+
     // Recursively copies keys present in source but absent from local.
     // Missing top-level sections that have an Enabled field are injected as disabled.
     // Sections without Enabled (e.g. Nws) are skipped at the top level.
     // New nested keys (e.g. IncludeSpcMcd added to an existing platform section) preserve
     // their base-config default value so feature flags that default to true stay enabled.
-    private static void Merge(JsonObject local, JsonObject source, string path, List<string> added)
+    private static void Merge(JsonObject local, JsonObject source, string path, List<string> added, bool addSections,
+        IReadOnlySet<string>? skipSections = null)
     {
         foreach (var (key, sourceValue) in source)
         {
@@ -297,10 +341,11 @@ static class LocalConfigSync
             if (local.ContainsKey(key))
             {
                 if (sourceValue is JsonObject srcChild && local[key] is JsonObject localChild)
-                    Merge(localChild, srcChild, fullKey, added);
+                    Merge(localChild, srcChild, fullKey, added, addSections);
             }
             else if (path.Length == 0)
             {
+                if (!addSections || skipSections?.Contains(key) == true) continue;
                 // Top-level: inject service sections (those with Enabled) as disabled
                 if (sourceValue is JsonObject srcSection && srcSection.ContainsKey("Enabled"))
                 {

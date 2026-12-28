@@ -45,8 +45,8 @@
   </Target>
 
   <ItemGroup>
-    <!-- Copy appsettings.json to output directory -->
-    <None Update="appsettings.json">
+    <!-- Copy the config templates to the output directory (and so into every release archive) -->
+    <None Update="appsettings.json;sources.json;delivery.json">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <!-- Copy local overrides if present; optional so missing file is not an error. Copied to the
@@ -56,6 +56,14 @@
          per CONTRIBUTING.md. (CI's release.yml checkout never has this gitignored file, so it was
          never at risk there, but a local publish was.) -->
     <None Update="appsettings.Local.json" Condition="Exists('appsettings.Local.json')">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+    </None>
+    <None Update="sources.Local.json" Condition="Exists('sources.Local.json')">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <CopyToPublishDirectory>Never</CopyToPublishDirectory>
+    </None>
+    <None Update="delivery.Local.json" Condition="Exists('delivery.Local.json')">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       <CopyToPublishDirectory>Never</CopyToPublishDirectory>
     </None>

@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Settings are split into smaller files.** `sources.json` holds your location, polling and the weather feeds (with where each goes); `delivery.json` holds the platforms and map images; `appsettings.json` keeps history and self-update. Put your values in `sources.Local.json`, `delivery.Local.json` and `appsettings.Local.json`. An existing single `appsettings.Local.json` keeps working unchanged. To move, run `pwsh ./split-config.ps1` from the bot's folder after updating (`-DryRun` first to see what moves); it keeps a backup of the original.
+
 - **Choose where each feed goes in the feed itself.** Every feed (`Spc`, `SpcMcd`, `Hwo`, `Ero`, `Pwpf`, `Wssi`, `WeatherStory`, `Cpc`) has a new `Platforms` list, e.g. `"Cpc": { "Enabled": true, "Platforms": ["Discord", "Telegram"] }`. When set, only those platforms get it and their `Include*` flags are ignored for that feed. Blank (the default) keeps the old per-platform `Include*` behavior, so existing configs are unchanged. Misspelled or turned-off platform names are reported at startup.
 
 - **Quieter logs.** The weather feeds' retry layer (Polly) no longer logs a line for every request that worked. Retries and failures still log as warnings.

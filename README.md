@@ -105,9 +105,11 @@ users want the first option — no .NET SDK or Visual Studio required.
 
    All prior versions are also listed on the [Releases page](https://github.com/MikeWills/NwsAlertBot/releases)
    if you need to download a specific one instead of the latest.
-2. The extracted folder contains the executable, `appsettings.json`, `update.ps1`,
-   `setup-service.ps1`, and `uninstall-service.ps1`
-3. Make a copy of `appsettings.json` and name the new file `appsettings.Local.json` alongside it (see [Local AppSettings file](#local-appsettings-file)) with your real credentials
+2. The extracted folder contains the executable, three settings templates (`sources.json`,
+   `delivery.json`, `appsettings.json`), `update.ps1`, `setup-service.ps1`, and
+   `uninstall-service.ps1`
+3. Create `sources.Local.json` and `delivery.Local.json` next to them with your own values (see
+   [Your settings files](#your-settings-files))
 4. Set `"Enabled": true` for each platform you want active — see [API Credentials](#api-credentials) for how to set each one up.
 5. Run it directly (`./NwsAlertBot` on Linux/macOS — `chmod +x` first if needed — or
    `NwsAlertBot.exe` on Windows), or install it as a background service — see
@@ -121,23 +123,37 @@ Requires the **.NET 10 SDK** and Visual Studio 2022 (recommended) or VS Code.
 
 1. Clone the repo and open `NwsAlertBot.csproj` in Visual Studio
 2. NuGet packages restore automatically on first build
-3. Create `appsettings.Local.json` (see below) with your real credentials
+3. Create `sources.Local.json` and `delivery.Local.json` (see below) with your own values
 4. Set `"Enabled": true` for each platform you want active
 5. Run with F5, or publish as a self-contained executable (see
    [CONTRIBUTING.md](CONTRIBUTING.md) for cutting your own release build)
 
-### Local AppSettings file
+### Your settings files
 
-`appsettings.json` is a template — all sensitive values are
-placeholders like `"YOUR_API_KEY"`. **Never put real credentials in `appsettings.json`.**
+The settings come in three templates. Leave them alone: they're replaced on updates, and they hold
+placeholders like `"YOUR_API_KEY"`.
 
-Instead, create `appsettings.Local.json` in the project root. Override only the fields you need:
+| Template | What's in it | Put your values in |
+|---|---|---|
+| `sources.json` | Your location, how often to check, which weather feeds to watch, and where each feed goes | `sources.Local.json` |
+| `delivery.json` | The platforms: keys, webhooks, phone numbers, plus map images | `delivery.Local.json` |
+| `appsettings.json` | Alert history and self-update | `appsettings.Local.json` |
+
+In each `.Local.json` file, include only what you change. Your values win over the template.
+
+`sources.Local.json`:
 
 ```json
 {
-  "Nws": {
-    "State": "MO"
-  },
+  "Location": { "Zones": ["MNZ068"] },
+  "Cpc": { "Enabled": true, "Platforms": ["Pushover"] }
+}
+```
+
+`delivery.Local.json`:
+
+```json
+{
   "Pushover": {
     "Enabled": true,
     "ApiToken": "your-real-token",
@@ -146,8 +162,25 @@ Instead, create `appsettings.Local.json` in the project root. Override only the 
 }
 ```
 
-`appsettings.Local.json` is loaded after `appsettings.json` and its values win.
-You only need to include the sections/fields you are actually changing.
+**Already have one big `appsettings.Local.json`?** It still works; nothing needs to change. To move
+to the new files, first update the bot, then run the included script from the bot's folder:
+
+```
+pwsh ./split-config.ps1 -DryRun
+pwsh ./split-config.ps1
+```
+
+The first line only lists what would move. The second moves each section into the right file and
+saves your original as `appsettings.Local.json.bak-` plus the date and time. Then restart the bot.
+
+- If the bot runs as a service under another user, put `sudo` in front of the second line.
+- Comments in the file aren't kept; the backup still has them.
+- If a section is already in both files, the script stops and names it. Delete one copy, then run
+  it again.
+
+To move sections by hand instead, cut each one out and paste it into the matching file. Cut, don't
+copy: if a section is in both, the new file wins, but any setting that's only in the old copy still
+applies.
 
 ---
 
@@ -238,7 +271,7 @@ On Linux, add `-ConfigurePasswordlessSudo` to the command if you plan to turn on
 
 To remove the service later (e.g. you've decided you don't want the bot anymore), run
 `uninstall-service.ps1` from the same directory — it stops and removes the service registration
-only, leaving `appsettings.json`, your credentials, and any runtime state files untouched:
+only, leaving your settings files and any runtime state files untouched:
 
 ```bash
 # Linux
@@ -329,9 +362,8 @@ before you turn on `AutoApply` unattended. Short version: start with `AutoApply:
 
 ## Basic Configuration
 
-All configuration lives in `appsettings.json`, overridden by `appsettings.Local.json` for your
-real values (see [Local AppSettings file](#local-appsettings-file)). The two settings
-blocks every feed shares:
+These go in `sources.Local.json` (see [Your settings files](#your-settings-files)). The two
+settings blocks every feed shares:
 
 ```json
 "Location": {
@@ -790,7 +822,7 @@ Uses the same Meta Developer app as Facebook.
 - No developer account required — uses Incoming Webhooks
 - In your server: **Server Settings → Integrations → Webhooks → New Webhook**
 - Pick the channel the webhook should post to, then **Copy Webhook URL**
-- Add each URL to the `WebhookUrls` list in `appsettings.json` — one entry per channel/server
+- Add each URL to the `WebhookUrls` list in `delivery.Local.json` — one entry per channel/server
 - Optionally set `Username` to override the display name shown for these messages
 - All webhooks receive every alert concurrently
 - Free, no rate limit concerns for typical alert volumes
@@ -802,7 +834,7 @@ Uses the same Meta Developer app as Facebook.
      example "Tornado" and "Wx Alerts") and turn on **Allow anyone to @mention this role** for each
   2. Turn on **Developer Mode** (User Settings → Advanced), then right-click each role →
      **Copy Role ID**
-  3. In `appsettings.Local.json`, list the webhook under `Servers` instead of `WebhookUrls`, and
+  3. In `delivery.Local.json`, list the webhook under `Servers` instead of `WebhookUrls`, and
      choose your tags:
      ```json
      "Discord": {
@@ -866,7 +898,7 @@ Uses the same Meta Developer app as Facebook.
     negative numbers
   - Channel: add the bot as an **admin** of the channel, then use the channel's `@username`
     (if public) or its numeric `-100...` ID as `ChatId`
-- Set `BotToken` and `ChatId` in `appsettings.json`
+- Set `BotToken` and `ChatId` in `delivery.Local.json`
 - Free, no rate limit concerns for typical alert volumes
 - Optional: set `"QuietUpdates": true` so routine posts (outlooks, forecasts) arrive without a sound.
   NWS warnings and other NWS alerts, mesoscale discussions, and outlooks with a tornado chance at or
@@ -879,7 +911,7 @@ Uses the same Meta Developer app as Facebook.
 ## Push / SMS Notifications
 
 The bot supports several notification providers simultaneously. Enable any combination in
-`appsettings.json` by setting `"Enabled": true`. All of them send at the same time as social
+`delivery.Local.json` by setting `"Enabled": true`. All of them send at the same time as social
 media posts, running concurrently.
 
 ---
@@ -896,7 +928,7 @@ Disturb — critical for 3am tornado warnings.
 1. Purchase the Pushover app: https://pushover.net/ ($5 one-time, 30-day free trial)
 2. Create an application token at https://pushover.net/apps/build
 3. Copy your User Key from https://pushover.net/
-4. Set `ApiToken` and `UserKey` in `appsettings.json`
+4. Set `ApiToken` and `UserKey` in `delivery.Local.json`
 
 **Priority levels:**
 
@@ -946,7 +978,7 @@ not be reliable.
 2. Purchase a phone number (~$1.15/month)
 3. Copy your Account SID and Auth Token from the console dashboard
 4. For US toll-free numbers, complete toll-free verification (required to message US numbers)
-5. Fill in `AccountSid`, `AuthToken`, `FromNumber`, and `ToNumbers` in `appsettings.json`
+5. Fill in `AccountSid`, `AuthToken`, `FromNumber`, and `ToNumbers` in `delivery.Local.json`
 
 **Multiple recipients:**
 ```json
@@ -996,7 +1028,7 @@ enabled. Uses the VoIP.ms REST API directly — no SDK required.
    the connection just hangs for about 100 seconds, which looks identical to a network/firewall
    problem in the logs.
 4. Fill in `ApiUsername`, `ApiPassword`, `Did` (digits only, no `+` or punctuation), and
-   `ToNumbers` in `appsettings.json`
+   `ToNumbers` in `delivery.Local.json`
 
 **Multiple recipients:**
 ```json
@@ -1127,7 +1159,7 @@ which source to use.
 
 1. Create a free account at [account.mapbox.com](https://account.mapbox.com/)
 2. Copy your **default public token** (starts with `pk.`) from the Tokens page
-3. In `appsettings.Local.json`:
+3. In `delivery.Local.json`:
 
 ```json
 {

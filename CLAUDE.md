@@ -14,7 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Build
 dotnet build
 
-# Run (uses appsettings.json + optional appsettings.Local.json override)
+# Run (uses the appsettings/sources/delivery templates + optional .Local.json overrides)
 dotnet run
 
 # Publish self-contained
@@ -29,7 +29,7 @@ dotnet run -- --smoke-test-image
 dotnet test NwsAlertBot.Tests/NwsAlertBot.Tests.csproj
 ```
 
-**Local configuration**: Create `appsettings.Local.json` alongside `appsettings.json` to override settings without modifying the committed file. It is loaded automatically and is `.gitignore`d. Keep real credentials here, not in `appsettings.json`.
+**Configuration** is split into three templates: `sources.json` (Location, Polling, Nws, every feed), `delivery.json` (every platform, Map) and `appsettings.json` (History, Update). Users put their values in `sources.Local.json`, `delivery.Local.json` and `appsettings.Local.json`, all `.gitignore`d; a single old-style `appsettings.Local.json` still works. Load order and why: `Config/ConfigFiles.cs` and docs/TECHNICAL.md "Config files". Keep real credentials out of the templates.
 
 **Runtime state files** written to the working directory:
 - `posted_alerts.txt` — deduplication log; persists across restarts. Safe to delete to re-post all active alerts.
@@ -79,7 +79,7 @@ new bullet at the top of `CHANGELOG.md` describing it:
   [Alert Filtering](README.md#alert-filtering).
 - **`docs/TECHNICAL.md`** — architecture, internals, the full field-by-field Configuration
   Reference, and how each synthetic feed (SPC Outlook/MCD, HWO, ERO) works under the hood. New
-  `appsettings.json` field → add it to the Configuration Reference table there, not in
+  config field → add it to the Configuration Reference table there, not in
   `README.md` (`README.md` only shows `Location`/`Polling` with recommended presets, not every
   field).
 - **`CONTRIBUTING.md`** — dev workflow: NuGet packages, running tests, cutting a release,
@@ -95,9 +95,9 @@ need this (`README.md`), or only someone modifying the code / debugging internal
 (`CONTRIBUTING.md`)? If genuinely unsure, put it in `CHANGELOG.md` and flag it for a human to
 re-file.
 
-### 2. Always update appsettings.json
+### 2. Always update the config templates
 
-Any new settings class in `Config/AppSettings.cs` must have a matching block in `appsettings.json` with sensible defaults, placeholder values clearly marked (e.g. `"YOUR_API_TOKEN"`), and `"Enabled": false`.
+Any new settings class in `Config/AppSettings.cs` must have a matching block in the right template (`sources.json` for a feed, `delivery.json` for a platform, `appsettings.json` for anything else) with sensible defaults, placeholder values clearly marked (e.g. `"YOUR_API_TOKEN"`), and `"Enabled": false`.
 
 ### 2b. List settings follow one blank-value rule
 
@@ -145,7 +145,7 @@ Every new platform must:
    - Structured logging via `ILogger`; try/catch returning `false` on failure
 3. Be registered in `Program.cs` with `services.AddHttpClient<{Platform}Service>()`.
 4. Be injected into both `SocialMediaOrchestrator` and `StartupConfirmationService` and added to their respective task lists.
-5. Have a settings block in `appsettings.json` (alphabetical within category: "social media" — Bluesky,
+5. Have a settings block in `delivery.json` (alphabetical within category: "social media" — Bluesky,
    Discord, DiscordDm, Facebook, Instagram, Mastodon, Telegram, X — first, then "notifications" —
    Pushover, Twilio, VoipMs. Chat/bot-posted platforms like Discord and Telegram count as social
    media, not notifications, even though they're not traditional public broadcast platforms.).
@@ -221,7 +221,7 @@ bypassing it skips CI entirely — a PR is what actually runs `dotnet test` befo
 - **Bluesky tokens expire** — `BlueskyService` caches `accessJwt` and re-authenticates on 401. Do not remove this logic.
 - **X OAuth 1.0a** — signature must be recalculated per-request (timestamp + nonce). See `XService.BuildOAuth1Header()`.
 - **X media upload signing** — `XService.UploadMediaAsync()` reuses `BuildOAuth1Header(method, url)` with no body params signed. This matches X's own (non-strict-OAuth1.0a) behavior for multipart media upload — do not add multipart fields to the signature base, it will break the upload.
-- **`scripts/update.ps1` must never overwrite `appsettings.json`/`appsettings.Local.json` or any runtime state file** — it only replaces the executable and itself. It's tempting to simplify the script by extracting the whole downloaded release archive over the install directory, but that archive's `appsettings.json` is a blank template — doing so would silently destroy the user's real configuration. If you touch the "what gets replaced" logic in `update.ps1`, keep this constraint.
+- **`scripts/update.ps1` must never overwrite a config file (`appsettings.json`, `sources.json`, `delivery.json` or any `*.Local.json`) or any runtime state file** — it only replaces the executable and the helper scripts (itself, `setup-service.ps1`, `uninstall-service.ps1`, `split-config.ps1`). It's tempting to simplify the script by extracting the whole downloaded release archive over the install directory, but that archive's `appsettings.json` is a blank template — doing so would silently destroy the user's real configuration. If you touch the "what gets replaced" logic in `update.ps1`, keep this constraint.
 - **A Windows Service wrapping this exe needs both `.UseWindowsService()` and a pinned working directory, or it won't start at all.** A bare Generic Host console app doesn't respond to the Windows Service Control Manager's start/stop handshake — Windows kills it almost immediately (error 1053) without `Microsoft.Extensions.Hosting.WindowsServices`' `.UseWindowsService()` in the host builder (harmless no-op everywhere else: interactive runs, systemd). Separately, Windows Services default their working directory to `C:\Windows\System32`, not the executable's folder, and there's no service-creation parameter that overrides this — every relative path in this app (`appsettings.json`, `posted_alerts.txt`, `logs/`, etc.) would resolve against the wrong directory. Fixed by `Directory.SetCurrentDirectory(AppContext.BaseDirectory)` as the very first line in `Program.cs`, before anything touches the filesystem. Both fixes are required together; either alone still leaves the service broken.
 - **`Update.ServiceName` in `appsettings.json` is the single source of truth for the service name — don't reintroduce a second place to type it.** Early in this feature's design, `setup-service.ps1 -ServiceName` and `UpdateSettings.ServiceName` were two independently-typed values that merely had to happen to match; a typo in either one would silently break `AutoApply`'s restart-after-update (or restart a different instance's service). Fixed: both `scripts/setup-service.ps1` and `scripts/update.ps1` now default `-ServiceName` to `Resolve-ServiceName` — a small function (intentionally duplicated identically in both scripts, since each is meant to run standalone) that reads `Update.ServiceName` out of `appsettings.Local.json` (checked first) or `appsettings.json` in `-InstallDir`, falling back to `"nwsalertbot"` only if neither sets it. `UpdateCheckService.LaunchUpdater` still passes `-ServiceName` explicitly from the C# side (it already has the value from config binding, so passing it is free and avoids any ambiguity) — but a human only ever types the name in one place: `appsettings.json`. If you touch either script's `-ServiceName` handling, preserve this — don't go back to requiring it as a required/duplicated CLI argument. `scripts/uninstall-service.ps1` breaks this "duplicated for standalone-ness" pattern deliberately: it's a thin wrapper that just forwards `-ServiceName`/`-InstallDir`/`-DryRun` to `setup-service.ps1 -Uninstall` rather than re-implementing `Resolve-ServiceName` and the actual removal logic a third time — it only exists for discoverability (an obviously-named file beats a hidden flag), not to run standalone, so it's fine for it to depend on `setup-service.ps1` being present alongside it.
 - **Auto-Update has known unattended-operation gaps, documented in docs/TECHNICAL.md "Known Limitations" (under Auto-Update — Full Reference) — read that before touching `UpdateCheckService`/`update.ps1`/`setup-service.ps1`.** Remaining: the Windows-Service self-stop-during-update path was verified on one real Windows Service on 2026-12-21 (clean stop/start, recovery did not fire) but not repeated, so a timing-dependent race between SCM failure-recovery and the file swap is not fully ruled out. See `docs/plans/auto-update-remaining-limitations.md` for the result and how to repeat the test — don't reinvent it from scratch. Fixed since first written: `setup-service.ps1`'s systemd unit now sets `KillMode=process` — the

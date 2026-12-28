@@ -6,8 +6,8 @@
 .DESCRIPTION
     Detects the current OS/architecture, downloads the matching release archive from GitHub,
     verifies its SHA256 checksum against the release's checksums.txt (aborting if it's missing or
-    doesn't match), and replaces the running executable with it -- WITHOUT touching appsettings.json,
-    appsettings.Local.json, or any runtime state files (posted_alerts.txt,
+    doesn't match), and replaces the running executable with it -- WITHOUT touching any config file
+    (appsettings.json, sources.json, delivery.json, or their .Local.json files) or any runtime state files (posted_alerts.txt,
     confirmed_platforms.txt, logs/, x_post_count.txt, twilio_sms_count.txt) already in the
     install directory. Only the executable itself (and this script, so future updater fixes
     apply too) are replaced.
@@ -238,8 +238,8 @@ try {
         exit 0
     }
 
-    # --- 5. Replace ONLY the executable (and this script) -- never appsettings.json/appsettings.Local.json
-    #        or any runtime state file (posted_alerts.txt, confirmed_platforms.txt, logs/,
+    # --- 5. Replace ONLY the executable (and this script) -- never a config file (appsettings.json,
+    #        sources.json, delivery.json or any *.Local.json) or any runtime state file (posted_alerts.txt, confirmed_platforms.txt, logs/,
     #        x_post_count.txt, twilio_sms_count.txt). Those belong to this install, not the release.
     $currentExePath = Join-Path $InstallDir $exeName
     $backupPath = $null # stays $null if there was nothing to back up (first-ever install) --
@@ -281,6 +281,12 @@ try {
     if (Test-Path $newUninstallScriptPath) {
         Write-Step "Updating uninstall-service.ps1 for next time"
         Copy-Item -Path $newUninstallScriptPath -Destination (Join-Path $InstallDir "uninstall-service.ps1") -Force
+    }
+
+    $newSplitScriptPath = Join-Path $extractDir "split-config.ps1"
+    if (Test-Path $newSplitScriptPath) {
+        Write-Step "Updating split-config.ps1 for next time"
+        Copy-Item -Path $newSplitScriptPath -Destination (Join-Path $InstallDir "split-config.ps1") -Force
     }
 }
 finally {
