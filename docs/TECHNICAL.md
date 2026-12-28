@@ -1220,7 +1220,7 @@ area 8 to 14 days out. Locations are the centroids of `Location.Zones`/`Counties
 - **KML shape** — each `<Placemark>` is one hazard area: `<MultiGeometry>` holding one or more
   `<Polygon>`s (with `innerBoundaryIs` holes handled, though none has been seen), and a CDATA HTML
   table in `<description>` with `Label` ("Slight Risk of Heavy Snow"), `Start_Date`, `End_Date`
-  (`MM/dd/yyyy`, no time zone) and `Start_Dt2`/`End_Dt2` (`<Null>` so far; a real second window is
+  (`M/d/yyyy`, e.g. `1/4/2027`, no leading zeros; no time zone) and `Start_Dt2`/`End_Dt2` (`<Null>` so far; a real second window is
   treated as an extra area). The table is read with tolerant regexes, not a schema. The level is the
   first word of the label (Slight / Moderate / High). Several placemarks of the same hazard with
   different dates can overlap; each is checked separately.
