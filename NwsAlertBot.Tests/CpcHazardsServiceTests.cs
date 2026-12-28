@@ -117,6 +117,24 @@ public class CpcHazardsServiceTests
     }
 
     [Fact]
+    public void ParseKml_ReadsDatesWithoutLeadingZeros()
+    {
+        // CPC writes "1/4/2027", not "01/04/2027" (real snow_prob_D8_14.kml, 2026-12-27). Reading
+        // only two-digit months and days dropped every January area, so nothing posted.
+        var kml = SampleKml
+            .Replace("12/24/2026", "12/31/2026").Replace("12/29/2026", "1/4/2027")
+            .Replace("12/23/2026", "1/4/2027").Replace("12/26/2026", "1/5/2027");
+
+        var areas = ParseKml(kml);
+
+        Assert.Equal(2, areas.Count);
+        Assert.Equal(new DateOnly(2026, 12, 31), areas[0].Start);
+        Assert.Equal(new DateOnly(2027, 1, 4), areas[0].End);
+        Assert.Equal(new DateOnly(2027, 1, 4), areas[1].Start);
+        Assert.Equal(new DateOnly(2027, 1, 5), areas[1].End);
+    }
+
+    [Fact]
     public void ParseKml_EmptyOrGarbage_ReturnsEmpty()
     {
         Assert.Empty(ParseKml(""));

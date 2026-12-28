@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Fixed: CPC Day 8-14 hazards never posted for dates without a leading zero.** CPC writes dates like `1/4/2027`, but the bot only read `01/04/2027`, so every January risk area was dropped without a message.
+
 - **Settings are split into smaller files.** `sources.json` holds your location, polling and the weather feeds (with where each goes); `delivery.json` holds the platforms and map images; `appsettings.json` keeps history and self-update. Put your values in `sources.Local.json`, `delivery.Local.json` and `appsettings.Local.json`. An existing single `appsettings.Local.json` keeps working unchanged. To move, run `pwsh ./split-config.ps1` from the bot's folder after updating (`-DryRun` first to see what moves); it keeps a backup of the original.
 
 - **Choose where each feed goes in the feed itself.** Every feed (`Spc`, `SpcMcd`, `Hwo`, `Ero`, `Pwpf`, `Wssi`, `WeatherStory`, `Cpc`) has a new `Platforms` list, e.g. `"Cpc": { "Enabled": true, "Platforms": ["Discord", "Telegram"] }`. When set, only those platforms get it and their `Include*` flags are ignored for that feed. Blank (the default) keeps the old per-platform `Include*` behavior, so existing configs are unchanged. Misspelled or turned-off platform names are reported at startup.

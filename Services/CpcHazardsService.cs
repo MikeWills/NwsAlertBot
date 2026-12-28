@@ -308,8 +308,9 @@ public class CpcHazardsService
         return areas;
     }
 
+    // CPC writes "1/4/2027"; "M/d" also reads "12/29/2026".
     private static bool TryParseDate(string s, out DateOnly date)
-        => DateOnly.TryParseExact(s, "MM/dd/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+        => DateOnly.TryParseExact(s, "M/d/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
 
     /// <summary>True if any of the area's polygons covers the point (holes honored).</summary>
     internal static bool Covers(CpcArea area, double lon, double lat)
