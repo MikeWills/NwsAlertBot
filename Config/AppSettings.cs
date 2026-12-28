@@ -782,6 +782,13 @@ public class SpcSettings
     public bool Enabled { get; set; } = false;
 
     /// <summary>
+    /// Platforms that get this feed, e.g. ["Discord", "Telegram"]. When set, the platforms' IncludeSpcOutlooks
+    /// flags are ignored for this feed. Blank (default) means each platform's IncludeSpcOutlooks decides.
+    /// Each platform's MinSeverity and EventTypes still apply.
+    /// </summary>
+    public List<string> Platforms { get; set; } = new();
+
+    /// <summary>
     /// Minimum seconds between checks against the SPC outlook GeoJSON feeds.
     /// SPC re-issues the Day 1 outlook ~5x/day and Day 2 ~2x/day, so polling more
     /// often than every few minutes has no benefit. Default 1800 (30 min).
@@ -828,6 +835,13 @@ public class SpcMcdSettings
     public bool Enabled { get; set; } = false;
 
     /// <summary>
+    /// Platforms that get this feed, e.g. ["Discord", "Telegram"]. When set, the platforms' IncludeSpcMcd
+    /// flags are ignored for this feed. Blank (default) means each platform's IncludeSpcMcd decides.
+    /// Each platform's MinSeverity and EventTypes still apply.
+    /// </summary>
+    public List<string> Platforms { get; set; } = new();
+
+    /// <summary>
     /// Minimum seconds between checks for active MCDs against the NWS products API.
     /// MCDs can be issued and expire within 1-3 hours, so frequent checks are fine.
     /// Default 300 (5 min) — matches the regular poll interval.
@@ -854,6 +868,13 @@ public class HwoSettings
     /// with IncludeHwo enabled.
     /// </summary>
     public bool Enabled { get; set; } = false;
+
+    /// <summary>
+    /// Platforms that get this feed, e.g. ["Discord", "Telegram"]. When set, the platforms' IncludeHwo
+    /// flags are ignored for this feed. Blank (default) means each platform's IncludeHwo decides.
+    /// Each platform's MinSeverity and EventTypes still apply.
+    /// </summary>
+    public List<string> Platforms { get; set; } = new();
 
     /// <summary>
     /// Minimum seconds between checks against the NWS text products API for a new HWO issuance.
@@ -883,6 +904,13 @@ public class EroSettings
     public bool Enabled { get; set; } = false;
 
     /// <summary>
+    /// Platforms that get this feed, e.g. ["Discord", "Telegram"]. When set, the platforms' IncludeEro
+    /// flags are ignored for this feed. Blank (default) means each platform's IncludeEro decides.
+    /// Each platform's MinSeverity and EventTypes still apply.
+    /// </summary>
+    public List<string> Platforms { get; set; } = new();
+
+    /// <summary>
     /// Minimum seconds between checks against the WPC ERO GeoJSON feeds. WPC re-issues Day 1
     /// several times a day and Day 2 less often, so polling more than every few minutes has
     /// no benefit. Default 1800 (30 min) — matches Spc.CheckIntervalSeconds.
@@ -901,6 +929,13 @@ public class PwpfSettings
     /// the forecast goes up (a higher threshold qualifies, or the same threshold's probability rises).
     /// </summary>
     public bool Enabled { get; set; } = false;
+
+    /// <summary>
+    /// Platforms that get this feed, e.g. ["Discord", "Telegram"]. When set, the platforms' IncludePwpf
+    /// flags are ignored for this feed. Blank (default) means each platform's IncludePwpf decides.
+    /// Each platform's MinSeverity and EventTypes still apply.
+    /// </summary>
+    public List<string> Platforms { get; set; } = new();
 
     /// <summary>
     /// Minimum seconds between checks against the WPC PWPF KMZ files. WPC issues PWPF twice a
@@ -944,6 +979,13 @@ public class WssiSettings
     public bool Enabled { get; set; } = false;
 
     /// <summary>
+    /// Platforms that get this feed, e.g. ["Discord", "Telegram"]. When set, the platforms' IncludeWssi
+    /// flags are ignored for this feed. Blank (default) means each platform's IncludeWssi decides.
+    /// Each platform's MinSeverity and EventTypes still apply.
+    /// </summary>
+    public List<string> Platforms { get; set; } = new();
+
+    /// <summary>
     /// Minimum seconds between checks against the WPC WSSI MapServer. WSSI updates every 2 hours,
     /// so polling more than every 30 min has no benefit. Default 1800 (30 min) — matches
     /// Ero.CheckIntervalSeconds.
@@ -966,9 +1008,16 @@ public class CpcSettings
     /// locations derived from Location.Zones/Location.Counties. Alerts when a monitored location is
     /// inside a hazard area (e.g. "Slight Risk of Heavy Snow") for any hazard listed in Hazards, and
     /// re-posts only on a change: the location entered an area, the risk level or dates changed, or
-    /// it dropped out. CPC issues Monday-Friday only; weekends are simply "no new file".
+    /// it dropped out. CPC usually issues on weekdays but sometimes on weekends too; the bot checks every day.
     /// </summary>
     public bool Enabled { get; set; } = false;
+
+    /// <summary>
+    /// Platforms that get this feed, e.g. ["Discord", "Telegram"]. When set, the platforms' IncludeCpc
+    /// flags are ignored for this feed. Blank (default) means each platform's IncludeCpc decides.
+    /// Each platform's MinSeverity and EventTypes still apply.
+    /// </summary>
+    public List<string> Platforms { get; set; } = new();
 
     /// <summary>
     /// Minimum seconds between checks. The bot sends If-Modified-Since, so an unchanged file costs a
@@ -999,6 +1048,13 @@ public class WeatherStorySettings
     /// with its image, once per issuance. Data source: the office's public wxstory.xml feed.
     /// </summary>
     public bool Enabled { get; set; } = false;
+
+    /// <summary>
+    /// Platforms that get this feed, e.g. ["Discord", "Telegram"]. When set, the platforms' IncludeWeatherStory
+    /// flags are ignored for this feed. Blank (default) means each platform's IncludeWeatherStory decides.
+    /// Each platform's MinSeverity and EventTypes still apply.
+    /// </summary>
+    public List<string> Platforms { get; set; } = new();
 
     /// <summary>
     /// Minimum seconds between checks of the office feed. The feed is cached for 3 minutes by

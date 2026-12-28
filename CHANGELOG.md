@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **Choose where each feed goes in the feed itself.** Every feed (`Spc`, `SpcMcd`, `Hwo`, `Ero`, `Pwpf`, `Wssi`, `WeatherStory`, `Cpc`) has a new `Platforms` list, e.g. `"Cpc": { "Enabled": true, "Platforms": ["Discord", "Telegram"] }`. When set, only those platforms get it and their `Include*` flags are ignored for that feed. Blank (the default) keeps the old per-platform `Include*` behavior, so existing configs are unchanged. Misspelled or turned-off platform names are reported at startup.
+
 - **Quieter logs.** The weather feeds' retry layer (Polly) no longer logs a line for every request that worked. Retries and failures still log as warnings.
 
 - **Docs: corrected how `posted_alerts.txt` is trimmed.** The README said it was trimmed at 10,000 entries; it actually drops entries older than 7 days (`AlertTrackerService.MaxAgeDays`).

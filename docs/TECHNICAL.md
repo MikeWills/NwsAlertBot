@@ -52,7 +52,8 @@ drives the main loop:
    `Filter*` gate), each self-throttled by its own `CheckIntervalSeconds` in `appsettings.json`
    rather than the main `PollIntervalSeconds`. Posted through the same per-platform pipeline as
    NWS alerts, gated by each platform's own
-   `IncludeSpcOutlooks`/`IncludeSpcMcd`/`IncludeHwo`/`IncludeEro`/`IncludePwpf`/`IncludeWssi`/`IncludeWeatherStory`/`IncludeCpc` flags.
+   `IncludeSpcOutlooks`/`IncludeSpcMcd`/`IncludeHwo`/`IncludeEro`/`IncludePwpf`/`IncludeWssi`/`IncludeWeatherStory`/`IncludeCpc` flags,
+   or by the feed's own `Platforms` list when set (see [Choosing where each feed goes](#choosing-where-each-feed-goes)).
 
 ### Failed deliveries
 
@@ -320,13 +321,36 @@ its `MinSeverity`/`EventTypes` — plus a `Config:` **warning** for:
 
 - an unknown severity in `Nws.FilterSeverity`, `Polling.ActiveAlertMinSeverity` or a platform's `MinSeverity`
   (valid: Minor, Moderate, Severe, Extreme, Unknown);
-- an enabled feed that no enabled platform accepts (e.g. `Cpc.Enabled` with every `IncludeCpc` false),
-  which can never post.
+- an enabled feed that goes to no enabled platform (e.g. `Cpc.Enabled` with `Cpc.Platforms` blank and
+  every `IncludeCpc` false), which can never post;
+- a name in a feed's `Platforms` that isn't a platform, or is a platform that isn't enabled.
 
 `EventTypes` is not validated — NWS event names are open-ended.
 
 New feeds default to opt-in (`Enabled` false, and a per-platform `Include{Feed}` false unless the feed
 is a normal broad-audience product); `IncludeHwo` and `IncludeCpc` are false by default.
+
+### Choosing where each feed goes
+
+Every synthetic feed (`Spc`, `SpcMcd`, `Hwo`, `Ero`, `Pwpf`, `Wssi`, `WeatherStory`, `Cpc`) has a
+`Platforms` list. `Config/FeedRouting.cs` decides delivery:
+
+| Feed's `Platforms` | Who gets the feed |
+|---|---|
+| Set, e.g. `["Discord", "Telegram"]` | Only those platforms. Their `Include{Feed}` flags are ignored for this feed. |
+| Blank `[]` (default) | Each platform whose `Include{Feed}` flag is true, as before `Platforms` existed. |
+
+Either way, the platform must be enabled and its `MinSeverity`/`EventTypes` still apply. NWS alerts
+aren't a feed and ignore every `Platforms` list. Names ignore case and surrounding spaces.
+
+**Why the feed holds the list:** turning a feed on and choosing where it goes used to be separate
+settings, 8 `Include*` flags in each of 11 platform blocks. Forgetting one made a feed post nowhere,
+with only a one-time startup log line to show for it (issue #69). The flags stay so configs written
+before `Platforms` keep working.
+
+**Blank means "use the flags":** .NET config binding can't tell an empty JSON array from a missing
+key, so blank can't mean "everything" here, as it does for other selector lists. Falling back to the
+flags is the behavior that leaves existing configs unchanged.
 
 ### Location — shared by every feed
 
@@ -441,7 +465,8 @@ original event's actual severity — a normal `FilterSeverity` that excludes `Mi
 recommended config in the README except "everything") would otherwise silently drop every single
 cancellation before the bot ever saw it.
 
-Each platform block also accepts:
+Each platform block also accepts the following. The `Include*` flags are ignored for a feed whose
+own `Platforms` list is set (see [Choosing where each feed goes](#choosing-where-each-feed-goes)):
 
 | Field | Description | Default |
 |---|---|---|
@@ -547,7 +572,7 @@ credentials. How to obtain each credential is in the README's
 | `CheckIntervalSeconds` | Minimum seconds between MCD checks (MCDs expire in 1–3 h) | `300` |
 | `AreaMatch` | `Overlap`: any part of a zone/county inside the risk area counts. `Center`: only its center point. An unknown value is reported at startup and treated as `Overlap` | `"Overlap"` |
 
-Per-platform, MCDs are controlled by the separate `IncludeSpcMcd` flag (independent of
+MCD delivery is set by `SpcMcd.Platforms`, or when that is blank by the per-platform `IncludeSpcMcd` flag (independent of
 `IncludeSpcOutlooks`), so you can enable or suppress each product type per platform.
 Each new MCD also triggers expedited polling (same as a severe/extreme NWS alert).
 
@@ -567,7 +592,7 @@ Each new MCD also triggers expedited polling (same as a severe/extreme NWS alert
 | `CheckIntervalSeconds` | Minimum seconds between HWO checks | `300` |
 | `SkipIfNoHazards` | Skip posting an issuance whose Day One and Days Two-Seven sections both report no hazardous weather | `true` |
 
-Per-platform delivery is controlled by the separate `IncludeHwo` flag, which defaults to
+Delivery is set by this feed's `Platforms` list, or when that is blank by the per-platform `IncludeHwo` flag, which defaults to
 `false` (opt-in) since HWO is long-form text intended primarily for personal use.
 
 `Ero` (see [WPC Excessive Rainfall Outlook (ERO)](#wpc-excessive-rainfall-outlook-ero--how-it-works)):
@@ -584,7 +609,7 @@ Per-platform delivery is controlled by the separate `IncludeHwo` flag, which def
 | `Enabled` | Whether to monitor the WPC Excessive Rainfall Outlook Day 1/2 categorical risk | `false` |
 | `CheckIntervalSeconds` | Minimum seconds between ERO checks | `1800` |
 
-Per-platform delivery is controlled by the separate `IncludeEro` flag (default `true`).
+Delivery is set by this feed's `Platforms` list, or when that is blank by the per-platform `IncludeEro` flag (default `true`).
 Note: despite sitting alongside `Spc`/`SpcMcd` in this list, ERO is a WPC (Weather Prediction
 Center) product, not SPC.
 
@@ -608,7 +633,7 @@ Center) product, not SPC.
 | `SnowThresholds` | Comma-separated 24-hour snowfall thresholds (inches) to check. WPC only publishes 1, 2, 4, 6, 8, 12 and 18 — anything else is ignored with a warning. Empty string skips snow. | `"1,4,8,12"` |
 | `IceThresholds` | Comma-separated 24-hour freezing-rain thresholds (inches) to check. WPC only publishes 0.01, 0.10, 0.25 and 0.50. Empty string skips freezing rain. | `"0.10,0.25"` |
 
-Per-platform delivery is controlled by the separate `IncludePwpf` flag (default `true`).
+Delivery is set by this feed's `Platforms` list, or when that is blank by the per-platform `IncludePwpf` flag (default `true`).
 
 `Wssi` (see [WPC Winter Storm Severity Index (WSSI)](#wpc-winter-storm-severity-index-wssi--how-it-works)):
 
@@ -626,7 +651,7 @@ Per-platform delivery is controlled by the separate `IncludePwpf` flag (default 
 | `CheckIntervalSeconds` | Minimum seconds between WSSI checks. WPC updates WSSI every 2 hours. | `1800` |
 | `MinImpact` | Lowest impact level that counts: `Winter Weather Area`, `Minor`, `Moderate`, `Major`, or `Extreme`. An unknown value falls back to `Minor` with a warning. | `"Minor"` |
 
-Per-platform delivery is controlled by the separate `IncludeWssi` flag (default `true`).
+Delivery is set by this feed's `Platforms` list, or when that is blank by the per-platform `IncludeWssi` flag (default `true`).
 
 `WeatherStory` (see [Weather Story](#weather-story--how-it-works)):
 
@@ -642,7 +667,7 @@ Per-platform delivery is controlled by the separate `IncludeWssi` flag (default 
 | `Enabled` | Whether to post your local NWS office's Weather Story graphics | `false` |
 | `CheckIntervalSeconds` | Minimum seconds between feed checks. weather.gov caches the feed for 3 minutes and the bot sends `If-Modified-Since`, so an unchanged feed costs a 304. | `600` |
 
-Per-platform delivery is controlled by the separate `IncludeWeatherStory` flag (default `true`).
+Delivery is set by this feed's `Platforms` list, or when that is blank by the per-platform `IncludeWeatherStory` flag (default `true`).
 
 `Cpc` (see [CPC Day 8-14 Hazards Outlook](#cpc-day-8-14-hazards-outlook--how-it-works)):
 
@@ -662,7 +687,7 @@ Per-platform delivery is controlled by the separate `IncludeWeatherStory` flag (
 | `Hazards` | Comma-separated hazards to check, from `snow`, `wind`, `prcp`, `temp`, `heat`. Blank means all five. Unknown values are ignored with a warning (a value with only unknown entries checks nothing). | `"snow,wind"` |
 | `PostWhenDropped` | Also post a "No longer in the CPC … risk area" all-clear when a hazard stops covering your area | `true` |
 
-Per-platform delivery is controlled by the separate `IncludeCpc` flag (default **`false`**).
+Delivery is set by this feed's `Platforms` list, or when that is blank by the per-platform `IncludeCpc` flag (default **`false`**).
 
 ---
 
@@ -1143,8 +1168,8 @@ area 8 to 14 days out. Locations are the centroids of `Location.Zones`/`Counties
 - **Data** — one KML per hazard in the same directory as the page: `snow_prob_D8_14.kml`,
   `wind_prob_D8_14.kml`, `prcp_prob_D8_14.kml`, `temp_prob_D8_14.kml`, `excess_heat_prob_D8_14.kml`
   (the deterministic `*_D8_14.kml` files were empty when checked, so only the `_prob_` files are
-  used). CPC issues Monday–Friday around 3 PM Eastern. Files carry `Last-Modified`; the bot sends
-  `If-Modified-Since` (verified: 304), so weekends and unchanged files cost almost nothing and a 304 is
+  used). CPC issues around 3 PM Eastern, usually on weekdays but sometimes on weekends (one came out Sunday 2026-12-27), so the bot checks every day. Files carry `Last-Modified`; the bot sends
+  `If-Modified-Since` (verified: 304), so unchanged files cost almost nothing and a 304 is
   never an error.
 - **KML shape** — each `<Placemark>` is one hazard area: `<MultiGeometry>` holding one or more
   `<Polygon>`s (with `innerBoundaryIs` holes handled, though none has been seen), and a CDATA HTML

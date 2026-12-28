@@ -141,7 +141,7 @@ public class SocialMediaOrchestrator
             _tracker.MarkPosted(alert.Id);
             newCount++;
 
-            if (PassesFilter(alert.Severity, _polling.ActiveAlertMinSeverity))
+            if (FeedRouting.PassesFilter(alert.Severity, _polling.ActiveAlertMinSeverity))
             {
                 stormCount++;
 
@@ -361,6 +361,19 @@ public class SocialMediaOrchestrator
         }
     }
 
+    /// <summary>The synthetic feeds and where each goes. Names match NwsAlert.FeedName and the Include* flags.</summary>
+    private FeedInfo[] Feeds() =>
+    [
+        new("SpcOutlooks",  _spc.IsEnabled,          f => f.IncludeSpcOutlooks,  _spc.Platforms,          "Spc"),
+        new("SpcMcd",       _spcMcd.IsEnabled,       f => f.IncludeSpcMcd,       _spcMcd.Platforms,       "SpcMcd"),
+        new("Hwo",          _hwo.IsEnabled,          f => f.IncludeHwo,          _hwo.Platforms,          "Hwo"),
+        new("Ero",          _ero.IsEnabled,          f => f.IncludeEro,          _ero.Platforms,          "Ero"),
+        new("Pwpf",         _pwpf.IsEnabled,         f => f.IncludePwpf,         _pwpf.Platforms,         "Pwpf"),
+        new("Wssi",         _wssi.IsEnabled,         f => f.IncludeWssi,         _wssi.Platforms,         "Wssi"),
+        new("WeatherStory", _weatherStory.IsEnabled, f => f.IncludeWeatherStory, _weatherStory.Platforms, "WeatherStory"),
+        new("Cpc",          _cpc.IsEnabled,          f => f.IncludeCpc,          _cpc.Platforms,          "Cpc"),
+    ];
+
     /// <summary>
     /// Logs which feeds and platforms are on and what each platform accepts, plus a warning for
     /// anything that can never work (typo'd MinSeverity, an enabled feed no platform includes).
@@ -382,23 +395,13 @@ public class SocialMediaOrchestrator
             new PlatformInfo("Telegram",  _telegram.IsEnabled,  _telegram.Filter),
             new PlatformInfo("VoipMs",    _voipMs.IsEnabled,    _voipMs.Filter),
         };
-        // Names match the per-platform Include* flag (IncludeSpcOutlooks, IncludeCpc, ...).
-        var feeds = new[]
-        {
-            new FeedInfo("SpcOutlooks",  _spc.IsEnabled,          f => f.IncludeSpcOutlooks),
-            new FeedInfo("SpcMcd",       _spcMcd.IsEnabled,       f => f.IncludeSpcMcd),
-            new FeedInfo("Hwo",          _hwo.IsEnabled,          f => f.IncludeHwo),
-            new FeedInfo("Ero",          _ero.IsEnabled,          f => f.IncludeEro),
-            new FeedInfo("Pwpf",         _pwpf.IsEnabled,         f => f.IncludePwpf),
-            new FeedInfo("Wssi",         _wssi.IsEnabled,         f => f.IncludeWssi),
-            new FeedInfo("WeatherStory", _weatherStory.IsEnabled, f => f.IncludeWeatherStory),
-            new FeedInfo("Cpc",          _cpc.IsEnabled,          f => f.IncludeCpc),
-        };
+        var feeds = Feeds();
 
         foreach (var line in ConfigReport.Summary(feeds, platforms))
             _logger.LogInformation("Config: {Line}", line);
         foreach (var warning in platforms.SelectMany(ConfigReport.PlatformWarnings)
                      .Concat(ConfigReport.FeedWarnings(feeds, platforms))
+                     .Concat(ConfigReport.FeedPlatformWarnings(feeds, platforms))
                      .Concat(_spc.ConfigWarnings)
                      .Concat(_spcMcd.ConfigWarnings)
                      .Concat(_discord.ConfigWarnings))
@@ -431,36 +434,17 @@ public class SocialMediaOrchestrator
         if (retry)
             all = all.Where(p => only!.Contains(p.Name)).ToArray();
 
-        var filtered = all
-            .Where(p => p.Enabled && (
-                (alert.IsSpcOutlook && !p.Filter.IncludeSpcOutlooks) ||
-                (alert.IsSpcMcd && !p.Filter.IncludeSpcMcd) ||
-                (alert.IsHwo && !p.Filter.IncludeHwo) ||
-                (alert.IsEro && !p.Filter.IncludeEro) ||
-                (alert.IsPwpf && !p.Filter.IncludePwpf) ||
-                (alert.IsWssi && !p.Filter.IncludeWssi) ||
-                (alert.IsWeatherStory && !p.Filter.IncludeWeatherStory) ||
-                (alert.IsCpc && !p.Filter.IncludeCpc) ||
-                !PassesFilter(alert.Severity, p.Filter.MinSeverity) ||
-                !PassesFilter(alert.Event, p.Filter.EventTypes)))
-            .Select(p => p.Name)
-            .ToList();
+        var feeds = Feeds();
+        bool Accepts((string Name, bool Enabled, IPlatformFilterSettings Filter, Func<Task<bool>> Action) p) =>
+            FeedRouting.Accepts(alert, new PlatformInfo(p.Name, p.Enabled, p.Filter), feeds);
+
+        var filtered = all.Where(p => p.Enabled && !Accepts(p)).Select(p => p.Name).ToList();
         if (filtered.Count > 0 && !retry)
             _logger.LogInformation("{Platforms}: Skipped [{Severity}] {Event} — platform filter.",
                 string.Join(", ", filtered), alert.Severity, alert.Event);
 
         var tasks = all
-            .Where(p => p.Enabled &&
-                !(alert.IsSpcOutlook && !p.Filter.IncludeSpcOutlooks) &&
-                !(alert.IsSpcMcd && !p.Filter.IncludeSpcMcd) &&
-                !(alert.IsHwo && !p.Filter.IncludeHwo) &&
-                !(alert.IsEro && !p.Filter.IncludeEro) &&
-                !(alert.IsPwpf && !p.Filter.IncludePwpf) &&
-                !(alert.IsWssi && !p.Filter.IncludeWssi) &&
-                !(alert.IsWeatherStory && !p.Filter.IncludeWeatherStory) &&
-                !(alert.IsCpc && !p.Filter.IncludeCpc) &&
-                PassesFilter(alert.Severity, p.Filter.MinSeverity) &&
-                PassesFilter(alert.Event, p.Filter.EventTypes))
+            .Where(Accepts)
             .Select(async p => (p.Name, Ok: await WrapPost(p.Name, p.Action)))
             .ToArray();
 
@@ -520,13 +504,6 @@ public class SocialMediaOrchestrator
             _logger.LogWarning("Map: Download failed for {Event} — {Error}.", alert.Event, ex.Message);
             return (false, (ex as HttpRequestException)?.StatusCode);
         }
-    }
-
-    private static bool PassesFilter(string? value, string? allowList)
-    {
-        if (string.IsNullOrWhiteSpace(allowList)) return true;
-        return allowList.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Any(s => s.Equals(value, StringComparison.OrdinalIgnoreCase));
     }
 
     private async Task<bool> WrapPost(string platform, Func<Task<bool>> action)

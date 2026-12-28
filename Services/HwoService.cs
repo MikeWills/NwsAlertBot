@@ -53,6 +53,7 @@ public class HwoService
         @"No hazardous weather is expected", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public bool IsEnabled => _settings.Enabled;
+    public IReadOnlyList<string> Platforms => _settings.Platforms;
 
     public HwoService(HttpClient http, HwoSettings settings, LocationSettings location, NwsZoneService zones, ILogger<HwoService> logger)
     {
