@@ -31,3 +31,6 @@ Thumbs.db
 cpc_state.txt
 spc_outlook_state.json
 alert_history.db*
+# split-config.ps1 backups and temp files: they hold the same secrets
+*.Local.json.bak-*
+*.Local.json.tmp
