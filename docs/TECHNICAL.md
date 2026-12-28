@@ -343,7 +343,8 @@ Only `appsettings.json` is required.
   missing (the older-install case above); the two must match. It plans every move and stops on a
   section already in the target file before writing anything, backs the original up with the same
   permissions, writes the new files before rewriting the old one, and gives new files the original's
-  owner and mode on Linux. It parses with the same options as the bot (comments and trailing commas
+  owner and mode on Linux. Each file is created owner-only and only then given the original's mode,
+  so keys are never briefly readable by other users (needs PowerShell 7.3+ for the .NET file-mode calls). It parses with the same options as the bot (comments and trailing commas
   allowed) and writes values unchanged, but drops comments. Its output names sections, never values.
 
 **Why split at all:** the single file had grown to about 400 lines, mixing what to watch with how to

@@ -34,6 +34,7 @@
 .EXAMPLE
     pwsh ./split-config.ps1
 #>
+#Requires -Version 7.3
 param(
     [string]$InstallDir = $PSScriptRoot,
     [switch]$DryRun
@@ -132,16 +133,21 @@ if ($DryRun) {
 $backup = "$localPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
 Copy-Item $localPath $backup
 # The backup holds every key and password: keep it as private as the original.
-if (-not $IsWindows) { & chmod --reference=$localPath $backup }
+if (-not $IsWindows) { [IO.File]::SetUnixFileMode($backup, [IO.File]::GetUnixFileMode($localPath)) }
 
 # New files get the same owner and permissions as appsettings.Local.json, so the service account can
 # still read them and other users still can't.
 function Write-JsonFile([string]$path, [System.Text.Json.Nodes.JsonObject]$obj, [bool]$isNew) {
     $tmp = "$path.tmp"
-    [IO.File]::WriteAllText($tmp, $obj.ToJsonString($writeOptions) + [Environment]::NewLine)
+    Remove-Item -Force -ErrorAction SilentlyContinue $tmp
+    # Created readable by its owner only, so the keys are never briefly open to other users.
+    $fileOptions = [IO.FileStreamOptions]@{ Mode = 'CreateNew'; Access = 'Write' }
+    if (-not $IsWindows) { $fileOptions.UnixCreateMode = [IO.UnixFileMode]'UserRead, UserWrite' }
+    $writer = [IO.StreamWriter]::new($tmp, [Text.UTF8Encoding]::new($false), $fileOptions)
+    try { $writer.Write($obj.ToJsonString($writeOptions) + [Environment]::NewLine) } finally { $writer.Dispose() }
     if (-not $IsWindows) {
         $source = if ($isNew) { $localPath } else { $path }
-        & chmod --reference=$source $tmp
+        [IO.File]::SetUnixFileMode($tmp, [IO.File]::GetUnixFileMode($source))
         & chown --reference=$source $tmp 2>$null
         if ($LASTEXITCODE -ne 0) {
             Write-Host "split-config: Warning: couldn't give $(Split-Path -Leaf $path) the owner of $(Split-Path -Leaf $source). Run with sudo if the bot runs as another user."
