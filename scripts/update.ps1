@@ -282,6 +282,12 @@ try {
         Write-Step "Updating uninstall-service.ps1 for next time"
         Copy-Item -Path $newUninstallScriptPath -Destination (Join-Path $InstallDir "uninstall-service.ps1") -Force
     }
+
+    $newSplitScriptPath = Join-Path $extractDir "split-config.ps1"
+    if (Test-Path $newSplitScriptPath) {
+        Write-Step "Updating split-config.ps1 for next time"
+        Copy-Item -Path $newSplitScriptPath -Destination (Join-Path $InstallDir "split-config.ps1") -Force
+    }
 }
 finally {
     Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue

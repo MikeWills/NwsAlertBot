@@ -53,9 +53,10 @@ jobs:
               ./publish/NwsAlertBot \
               "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.DEPLOY_PATH }}/NwsAlertBot.new"
           # The config templates only; the server's *.Local.json files hold its real values.
+          # split-config.ps1 moves an old single appsettings.Local.json into the split files.
           scp -i ~/.ssh/deploy_key \
               -P "${{ secrets.SSH_PORT || '22' }}" \
-              appsettings.json sources.json delivery.json \
+              appsettings.json sources.json delivery.json scripts/split-config.ps1 \
               "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:${{ secrets.DEPLOY_PATH }}/"
 
       - name: Swap binary and restart service

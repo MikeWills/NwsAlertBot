@@ -163,8 +163,24 @@ In each `.Local.json` file, include only what you change. Your values win over t
 ```
 
 **Already have one big `appsettings.Local.json`?** It still works; nothing needs to change. To move
-to the new files, cut each section out of it and paste it into the matching file. Cut, don't copy:
-if a section is in both, the new file wins, but any setting that's only in the old copy still applies.
+to the new files, first update the bot, then run the included script from the bot's folder:
+
+```
+pwsh ./split-config.ps1 -DryRun
+pwsh ./split-config.ps1
+```
+
+The first line only lists what would move. The second moves each section into the right file and
+saves your original as `appsettings.Local.json.bak-` plus the date and time. Then restart the bot.
+
+- If the bot runs as a service under another user, put `sudo` in front of the second line.
+- Comments in the file aren't kept; the backup still has them.
+- If a section is already in both files, the script stops and names it. Delete one copy, then run
+  it again.
+
+To move sections by hand instead, cut each one out and paste it into the matching file. Cut, don't
+copy: if a section is in both, the new file wins, but any setting that's only in the old copy still
+applies.
 
 ---
 

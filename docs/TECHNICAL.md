@@ -208,8 +208,9 @@ of gaps in unattended operation.
 
 ### What gets touched (and what doesn't)
 
-The update only ever replaces the **executable** and **`update.ps1`/`setup-service.ps1`
-themselves** (so future updater fixes apply on the next run too). It never touches
+The update only ever replaces the **executable** and **the helper scripts** (`update.ps1`,
+`setup-service.ps1`, `uninstall-service.ps1`, `split-config.ps1`), so future fixes to them apply on
+the next run too. It never touches
 `appsettings.json`, `appsettings.Local.json`, or any runtime state file (`posted_alerts.txt`,
 `confirmed_platforms.txt`, `logs/`, `x_post_count.txt`, `twilio_sms_count.txt`, `alert_history.db`) — your
 configuration and history survive every update. The old executable is backed up to
@@ -326,13 +327,24 @@ Only `appsettings.json` is required.
   switched-off blocks for every platform there, so leftovers are likely.
 - **Why `.NET` merging matters when moving a section:** files merge key by key, not section by section.
   A key that's only in the leftover copy still applies, so the README says to cut, not copy.
-- **Startup sync** (`LocalConfigSync` in `Program.cs`): adds keys that are new in a template to the
+- **Startup sync** (`LocalConfigSync.RunAll` in `Program.cs`): adds keys that are new in a template to the
   matching local file, inside sections that file already has. It adds whole missing sections (switched
   off) only to `appsettings.Local.json`. Adding one to `sources.Local.json` or `delivery.Local.json`
   would override a section still set up in `appsettings.Local.json`, because they load after it.
-- **Older installs:** `update.ps1` replaces only the executable, so an install updated from before the
-  split keeps its single full `appsettings.json` and has no `sources.json` or `delivery.json`. That works
-  because both are optional. `deploy.yml` copies all three templates on every deploy.
+  It never adds a section to `appsettings.Local.json` that is already in one of the newer local files;
+  otherwise an older install's full `appsettings.json` would put a disabled copy of every moved section
+  back after a split.
+- **Older installs:** `update.ps1` replaces only the executable and its scripts, so an install updated
+  from before the split keeps its single full `appsettings.json` and has no `sources.json` or
+  `delivery.json`. That works because both are optional. `deploy.yml` copies all three templates on
+  every deploy.
+- **`split-config.ps1`** moves an old single `appsettings.Local.json` into the split files. Which section
+  goes where comes from the `sources.json`/`delivery.json` templates, or from a built-in list when they're
+  missing (the older-install case above); the two must match. It plans every move and stops on a
+  section already in the target file before writing anything, backs the original up with the same
+  permissions, writes the new files before rewriting the old one, and gives new files the original's
+  owner and mode on Linux. It parses with the same options as the bot (comments and trailing commas
+  allowed) and writes values unchanged, but drops comments. Its output names sections, never values.
 
 **Why split at all:** the single file had grown to about 400 lines, mixing what to watch with how to
 reach each platform (issue #69). Credentials now sit only in `delivery.Local.json`, so `sources.Local.json`

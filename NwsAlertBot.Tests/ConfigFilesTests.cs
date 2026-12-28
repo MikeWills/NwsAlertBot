@@ -99,4 +99,22 @@ public sealed class ConfigFilesTests : IDisposable
 
         Assert.Contains("History", Read("appsettings.Local.json"));
     }
+
+    [Fact]
+    public void SyncDoesNotAddBackASectionMovedToANewLocalFile()
+    {
+        // A self-updated install keeps its old full appsettings.json template. After a split, the
+        // sync must not put a disabled copy of every moved section back into appsettings.Local.json.
+        Write("appsettings.json", """{ "History": { "Enabled": false }, "Telegram": { "Enabled": false }, "Cpc": { "Enabled": false } }""");
+        Write("appsettings.Local.json", "{}");
+        Write("delivery.Local.json", """{ "telegram": { "Enabled": true } }""");
+        Write("sources.Local.json", """{ "Cpc": { "Enabled": true } }""");
+
+        LocalConfigSync.RunAll(_dir);
+
+        var local = Read("appsettings.Local.json");
+        Assert.Contains("History", local);
+        Assert.DoesNotContain("Telegram", local);
+        Assert.DoesNotContain("Cpc", local);
+    }
 }
