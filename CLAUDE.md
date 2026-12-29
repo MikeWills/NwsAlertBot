@@ -24,6 +24,9 @@ dotnet publish -c Release -r win-x64 --self-contained
 # without starting the polling loop). See ImageSmokeTestService / README.md "Image Smoke Test".
 dotnet run -- --smoke-test-image
 
+# Check every config file for JSON mistakes and exit (the bot also runs this check at startup).
+dotnet run -- --check-config
+
 # Run the unit test suite (NwsAlertBot.Tests) -- pure logic only (parsing, formatting,
 # geometry), no live HTTP calls. See "Automated Tests" below.
 dotnet test NwsAlertBot.Tests/NwsAlertBot.Tests.csproj

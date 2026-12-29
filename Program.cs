@@ -21,6 +21,28 @@ using NwsAlertBot.Services;
 // Harmless when run interactively or under systemd (WorkingDirectory= already points here).
 Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 
+// A typo in any config file stops the bot here with one line per problem, naming the file and
+// line, before the sync or the config loader can crash with a stack trace (issue #72). The lines
+// also go to the log file, for a Windows Service with no console. --check-config runs only this.
+{
+    var problems = ConfigCheck.Problems();
+    bool checkOnly = args.Contains("--check-config");
+    if (problems.Count > 0)
+    {
+        foreach (var problem in problems) Console.Error.WriteLine(problem);
+        Directory.CreateDirectory("logs");
+        File.AppendAllLines($"logs/nwsalertbot-{DateTime.Now:yyyyMMdd}.log",
+            problems.Select(p => $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} ERR {p}"));
+        Environment.ExitCode = 1;
+        return;
+    }
+    if (checkOnly)
+    {
+        Console.WriteLine("Config: All files are valid.");
+        return;
+    }
+}
+
 LocalConfigSync.RunAll();
 
 // Write a startup separator to both the console and the daily log file so it's

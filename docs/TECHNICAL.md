@@ -338,6 +338,13 @@ Only `appsettings.json` is required.
   from before the split keeps its single full `appsettings.json` and has no `sources.json` or
   `delivery.json`. That works because both are optional. `deploy.yml` copies all three templates on
   every deploy.
+- **File check before anything reads them** (`Config/ConfigCheck.cs`, first thing in `Program.cs`):
+  every file in the load order is parsed with the loader's own options, and the bot exits with code 1
+  and one line per problem: the file, the line counted from 1 (`JsonException` counts from 0), and a
+  missing-comma hint for "invalid after a value". It also catches a key set twice in one object,
+  compared ignoring case as the loader does, which the loader would reject. The lines go to stderr and
+  the daily log file. `--check-config` runs only this check. Without it, a typo crashed in
+  `LocalConfigSync` with a stack trace that never named the file (issue #72).
 - **`split-config.ps1`** moves an old single `appsettings.Local.json` into the split files. Which section
   goes where comes from the `sources.json`/`delivery.json` templates, or from a built-in list when they're
   missing (the older-install case above); the two must match. It plans every move and stops on a

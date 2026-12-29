@@ -3,6 +3,8 @@
 Notable changes to NwsAlertBot, most recent first. For setup and usage, see
 [README.md](README.md); for architecture and internals, see [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
+- **A typo in a settings file no longer crashes the bot with a stack trace.** It now stops with one line naming the file and the line, with a hint when it's a missing comma, and logs it. Run `NwsAlertBot --check-config` to check your files without starting the bot.
+
 - **Fixed: CPC Day 8-14 hazards never posted for dates without a leading zero.** CPC writes dates like `1/4/2027`, but the bot only read `01/04/2027`, so every January risk area was dropped without a message.
 
 - **Settings are split into smaller files.** `sources.json` holds your location, polling and the weather feeds (with where each goes); `delivery.json` holds the platforms and map images; `appsettings.json` keeps history and self-update. Put your values in `sources.Local.json`, `delivery.Local.json` and `appsettings.Local.json`. An existing single `appsettings.Local.json` keeps working unchanged. To move, run `pwsh ./split-config.ps1` from the bot's folder after updating (`-DryRun` first to see what moves); it keeps a backup of the original.
